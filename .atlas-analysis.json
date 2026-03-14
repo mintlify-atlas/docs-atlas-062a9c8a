@@ -1,0 +1,130 @@
+{
+  "projectType": "framework",
+  "projectName": "Darwin",
+  "projectDescription": "An AI-powered browser automation framework that combines intelligent agents with self-evolving capabilities to create human-like web interactions.",
+  "theme": "aspen",
+  "primaryColor": "#8B5CF6",
+  "lightColor": "#A78BFA",
+  "darkColor": "#6D28D9",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/browser-agent",
+              "concepts/evolution-pipeline",
+              "concepts/hybrid-mode"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/cli-usage",
+              "guides/programmatic-usage",
+              "guides/configuration",
+              "guides/dashboard",
+              "guides/api-server"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/mcp",
+              "integrations/models",
+              "integrations/browserbase"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/custom-overlays",
+              "advanced/analytics-tracking",
+              "advanced/extending-darwin"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/browser-agent",
+              "api/config",
+              "api/analyst"
+            ]
+          },
+          {
+            "group": "CLI Commands",
+            "pages": [
+              "api/cli/init",
+              "api/cli/run",
+              "api/cli/config",
+              "api/cli/evolve"
+            ]
+          },
+          {
+            "group": "HTTP API",
+            "pages": [
+              "api/http/overview",
+              "api/http/status",
+              "api/http/run",
+              "api/http/sessions"
+            ]
+          },
+          {
+            "group": "Types",
+            "pages": [
+              "api/types/browser-agent-config",
+              "api/types/darwin-config",
+              "api/types/thought-entry"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "AI-powered browser automation with Stagehand V3",
+    "Hybrid mode combining DOM and coordinate-based actions",
+    "Self-evolving codebase through analysis and AI-driven improvements",
+    "Visual dashboard for managing automation tasks",
+    "CLI, SDK, and HTTP API interfaces",
+    "Real-time reasoning overlays and analytics tracking",
+    "MCP integration support",
+    "Human-like cursor movement and navigation"
+  ],
+  "publicApiSurface": [
+    "BrowserAgent class",
+    "BrowserAgentConfig interface",
+    "DarwinConfig interface",
+    "loadConfig function",
+    "saveConfig function",
+    "createDefaultConfig function",
+    "startDarwin function",
+    "Analyst class",
+    "darwin init command",
+    "darwin run command",
+    "darwin config command",
+    "darwin evolve command",
+    "GET /api/status",
+    "GET /api/config",
+    "POST /api/run",
+    "POST /api/run-sync",
+    "GET /api/sessions",
+    "POST /api/evolve"
+  ]
+}
