@@ -1,0 +1,527 @@
+---
+title: BrowserAgent
+description: Deep dive into Darwin's browser automation engine built on Stagehand V3
+---
+
+## Overview
+
+The `BrowserAgent` class is the core execution engine that orchestrates browser automation, thought tracking, and event streaming. It wraps Stagehand V3 to provide hybrid mode automation with continuous reasoning and analytics collection.
+
+## Class Definition
+
+```typescript
+import { BrowserAgent } from "@darwin/sdk";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the sign up button and fill out the registration form",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 20,
+  env: "LOCAL",
+  verbose: 2,
+});
+
+await agent.init();
+const result = await agent.execute();
+await agent.close();
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:28-461`
+
+## Configuration
+
+### BrowserAgentConfig
+
+```typescript
+interface BrowserAgentConfig {
+  // Required
+  website: string;              // Target URL to navigate to
+  task: string;                 // Task description for the agent
+  
+  // Optional
+  taskName?: string;            // Task title for analytics (separate from description)
+  model?: string;               // LLM model (default: "google/gemini-3-flash-preview")
+  maxSteps?: number;            // Maximum steps (default: 20)
+  env?: "LOCAL" | "BROWSERBASE"; // Environment (default: "LOCAL")
+  apiKey?: string;              // Browserbase API key (for BROWSERBASE env)
+  projectId?: string;           // Browserbase project ID (for BROWSERBASE env)
+  verbose?: 0 | 1 | 2;          // Logging verbosity (default: 1)
+  systemPrompt?: string;        // Custom system prompt
+  thinkingFormat?: string;      // Custom thinking format instructions
+  onEvent?: (type, data) => void; // Event callback handler
+}
+```
+
+### Verbosity Levels
+
+<AccordionGroup>
+  <Accordion title="Level 0: Silent">
+    Minimal output, errors only.
+  </Accordion>
+  
+  <Accordion title="Level 1: Info (Default)">
+    Key events: initialization, steps, completion status.
+  </Accordion>
+  
+  <Accordion title="Level 2: Debug">
+    Full details: all tool calls, reasoning, internal state changes.
+  </Accordion>
+</AccordionGroup>
+
+### Environment Variables
+
+<CodeGroup>
+```bash LOCAL Environment
+# Model API Key (choose one based on your model)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_key
+ANTHROPIC_API_KEY=your_anthropic_key
+OPENAI_API_KEY=your_openai_key
+```
+
+```bash BROWSERBASE Environment
+# Model API Key (same as above)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_key
+
+# Browserbase Credentials
+BROWSERBASE_API_KEY=your_browserbase_key
+BROWSERBASE_PROJECT_ID=your_project_id
+```
+</CodeGroup>
+
+## Initialization
+
+The `init()` method configures and launches the Stagehand browser instance.
+
+```typescript
+await agent.init();
+```
+
+**What happens during init:**
+
+1. Creates Stagehand configuration with `experimental: true` for hybrid mode
+2. Validates Browserbase credentials if using BROWSERBASE env
+3. Initializes Stagehand instance
+4. Launches browser (headful in LOCAL, headless in BROWSERBASE)
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:45-71`
+
+<Warning>
+Always call `init()` before `execute()`. The agent will throw an error if you attempt to execute without initialization.
+</Warning>
+
+## Execution Lifecycle
+
+The `execute()` method runs the agent task and returns results.
+
+```typescript
+const { thoughts, result, steps } = await agent.execute();
+```
+
+### Return Value
+
+```typescript
+interface ExecuteResult {
+  thoughts: ThoughtEntry[];  // AI reasoning captured at each step
+  result: any;               // Stagehand execution result
+  steps: number;             // Total steps executed
+}
+```
+
+### Execution Steps
+
+<Steps>
+  <Step title="Setup">
+    - Configure Stagehand agent with hybrid mode
+    - Navigate to target website
+    - Inject overlays (timer, analytics, reasoning)
+    - Store task information in browser storage
+  </Step>
+  
+  <Step title="Streaming Execution">
+    - Execute task with streaming enabled
+    - Capture think tool calls in real-time
+    - Track actions and tool invocations
+    - Update reasoning overlay with current thoughts
+  </Step>
+  
+  <Step title="Thought Collection">
+    - Stream fullStream for tool-call events
+    - Extract reasoning from think tool arguments
+    - Clean and deduplicate thoughts
+    - Track source (stream, step_finish, tool_result, final_reasoning)
+  </Step>
+  
+  <Step title="Completion">
+    - Stop timer overlay
+    - Clear reasoning overlay
+    - Sanitize final result message
+    - Return thoughts, result, and step count
+  </Step>
+</Steps>
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:76-380`
+
+## Thought Tracking
+
+Darwin captures AI reasoning throughout execution using the `think` tool.
+
+### ThoughtEntry Structure
+
+```typescript
+interface ThoughtEntry {
+  step: number;       // Step number when thought occurred
+  text: string;       // Cleaned reasoning text
+  timestamp: string;  // ISO 8601 timestamp
+  source: 'stream' | 'step_finish' | 'tool_result' | 'final_reasoning';
+}
+```
+
+### Thought Sources
+
+**1. Stream Source** (Real-time)
+
+Captured from the streaming API as think tool calls occur:
+
+```typescript
+for await (const event of streamResult.fullStream) {
+  if (event.type === 'tool-call' && event.toolName === 'think') {
+    // Extract thought from args
+    const thought = event.args?.thought || event.args?.text;
+    addThought(thought, 'stream', stepNumber);
+  }
+}
+```
+
+**2. Step Finish Source** (Post-step)
+
+Extracted from completed step callbacks:
+
+```typescript
+callbacks: {
+  onStepFinish: async (event) => {
+    for (const toolCall of event.toolCalls) {
+      if (toolCall.toolName === 'think') {
+        const thought = toolCall.args?.thought;
+        addThought(thought, 'step_finish', stepNumber);
+      }
+    }
+  }
+}
+```
+
+**3. Tool Result Source**
+
+From think tool results in the stream:
+
+```typescript
+if (event.type === 'tool-result' && event.toolName === 'think') {
+  addThought(event.result, 'tool_result', stepNumber);
+}
+```
+
+**4. Final Reasoning Source**
+
+From the close action's reasoning field:
+
+```typescript
+const closeAction = finalResult.actions.find(a => a.type === 'close');
+if (closeAction?.reasoning) {
+  addThought(closeAction.reasoning, 'final_reasoning', stepNumber);
+}
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:194-377`
+
+### Thought Cleaning
+
+Thoughts are automatically cleaned to remove JSON artifacts:
+
+```typescript
+// Removes:
+- JSON-like prefixes: { "reasoning": or {"thought":
+- Leading/trailing braces and brackets
+- Escaped quotes (\" becomes ")
+- Common JSON field names (thought:, text:, input:)
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:156-192`
+
+### Deduplication
+
+Thoughts are deduplicated to avoid repeating the same reasoning:
+
+```typescript
+const seenThoughts = new Set<string>();
+
+function addThought(text: string, source, step) {
+  const cleanedText = cleanReasoningText(text);
+  
+  if (!cleanedText || !seenThoughts.has(cleanedText)) {
+    seenThoughts.add(cleanedText);
+    thoughts.push({ step, text: cleanedText, timestamp: new Date().toISOString(), source });
+  }
+}
+```
+
+## System Prompt
+
+The default system prompt encourages continuous thinking:
+
+```typescript
+const defaultSystemPrompt = `<role>
+You are a simulating a human who is helpful specialized in web interaction and task execution.
+</role>
+
+<workflow>
+Before taking any action, you MUST use the 'think' tool to explain:
+1. What you're observing on the page
+2. What you're trying to accomplish
+3. Why you're choosing this specific action
+4. What you expect to happen
+</workflow>
+
+<thinking_format>
+- Keep your thinking super concise and focused and try to use the least amount of words possible.
+- Use 1-2 short sentences maximum. NO MORE THAN 2.
+- ANYTIME something is not completely as expected, point it out and critique and make a real suggestion.
+- Visibly say stuff like "I thought it would be here", you want to visibly critique the UI
+- Make suggestions for improvements to the UI based on what is confusing or not working as expected.
+- Be direct and avoid long paragraphs.
+</thinking_format>
+
+<rules>
+- Always use the 'think' tool before calling other tools like screenshot, click, scroll, etc.
+- NEVER USE THE ariaTree tool.
+- Write your reasoning thoughts in full english, no "/" or similar characters.
+- Don't mention that you are an agent with tools, you are a HUMAN who is going through a site.
+- After thinking, proceed with your action.
+</rules>`;
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:84-111`
+
+### Custom System Prompts
+
+Override the default prompt for specialized behaviors:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Accessibility audit",
+  systemPrompt: `You are an accessibility expert auditing web interfaces.
+  
+  Before each action:
+  1. Check for ARIA labels and roles
+  2. Verify keyboard navigation
+  3. Assess color contrast
+  4. Document accessibility issues
+  
+  Use the 'think' tool to document findings.`,
+});
+```
+
+## Overlay Injection
+
+The agent injects three overlays into the browser page:
+
+### Timer Overlay
+
+```typescript
+await injectTimerOverlay(page);
+// Displays elapsed time since task start
+
+await stopTimerOverlay(page);
+// Stops the timer when task completes
+```
+
+### Analytics Overlay
+
+```typescript
+await injectAnalyticsOverlay(page);
+// Notifies users that analytics are being collected
+
+await removeAnalyticsOverlay(page);
+// Removes notification on close
+```
+
+### Reasoning Overlay
+
+```typescript
+await injectReasoningOverlay(page);
+// Creates subtitle container for reasoning
+
+await updateReasoningText(page, thought);
+// Updates displayed reasoning in real-time
+
+await removeReasoningOverlay(page);
+// Removes overlay on close
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:138-144`
+
+## Task Information Storage
+
+The agent stores task information in browser storage for analytics:
+
+```typescript
+await page.evaluate((task: string) => {
+  // Store in localStorage for persistence
+  localStorage.setItem('darwin_task', task);
+  
+  // Store on window for immediate access
+  (window as any).__darwinTask = task;
+}, taskForAnalytics);
+```
+
+This allows the analytics system to tag events with the current task.
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:128-135`
+
+## Event Callbacks
+
+Subscribe to agent events during execution:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete checkout",
+  onEvent: (type, data) => {
+    switch (type) {
+      case 'think':
+        console.log('💭 Thinking:', data.thought);
+        break;
+      case 'action':
+        console.log('🔧 Action:', data.toolName, data.args);
+        break;
+      case 'status':
+        console.log('📊 Status:', data.status);
+        break;
+      case 'error':
+        console.error('❌ Error:', data.message);
+        break;
+    }
+  },
+});
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:18`
+
+## Analytics Integration
+
+The agent sends a `session_ended` event before closing:
+
+```typescript
+await page.evaluate(async (task: string) => {
+  const sessionId = sessionStorage.getItem('analytics_session_id');
+  const userId = localStorage.getItem('analytics_user_id');
+  
+  if (window.__darwinTrackEvent) {
+    const sessionDuration = Date.now() - window.__darwinSessionStartTime;
+    
+    await window.__darwinTrackEvent('session_ended', {
+      page_name: window.location.pathname,
+      session_duration: sessionDuration,
+      task: localStorage.getItem('darwin_task') || task,
+    });
+  }
+}, this.config.task);
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:394-447`
+
+## Cleanup
+
+Always call `close()` to cleanup resources:
+
+```typescript
+await agent.close();
+```
+
+**Cleanup steps:**
+1. Send `session_ended` analytics event
+2. Remove all overlays (analytics, reasoning)
+3. Close browser instance
+4. Release resources
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:386-461`
+
+<Warning>
+Always use try/finally to ensure cleanup:
+
+```typescript
+const agent = new BrowserAgent(config);
+try {
+  await agent.init();
+  await agent.execute();
+} finally {
+  await agent.close();
+}
+```
+</Warning>
+
+## Complete Example
+
+```typescript
+import { BrowserAgent } from "@darwin/sdk";
+
+async function runAgent() {
+  const agent = new BrowserAgent({
+    website: "https://example.com",
+    task: "Navigate to pricing page and capture plan details",
+    model: "google/gemini-3-flash-preview",
+    maxSteps: 15,
+    env: "LOCAL",
+    verbose: 2,
+    onEvent: (type, data) => {
+      if (type === 'think') {
+        console.log('💭', data.thought || data);
+      } else if (type === 'action') {
+        console.log('🔧', data.toolName);
+      }
+    },
+  });
+
+  try {
+    console.log('Initializing agent...');
+    await agent.init();
+    
+    console.log('Executing task...');
+    const { thoughts, result, steps } = await agent.execute();
+    
+    console.log(`\nCompleted in ${steps} steps`);
+    console.log(`Captured ${thoughts.length} thoughts`);
+    console.log('\nThoughts:');
+    thoughts.forEach((t, i) => {
+      console.log(`${i + 1}. [Step ${t.step}, ${t.source}] ${t.text}`);
+    });
+    
+    console.log('\nResult:', result.message);
+    console.log('Success:', result.success);
+    
+  } catch (error) {
+    console.error('Agent failed:', error.message);
+  } finally {
+    console.log('Cleaning up...');
+    await agent.close();
+  }
+}
+
+runAgent().catch(console.error);
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Hybrid Mode" icon="merge" href="/concepts/hybrid-mode">
+    Learn how hybrid mode combines DOM and coordinate actions
+  </Card>
+  <Card title="Evolution Pipeline" icon="dna" href="/concepts/evolution-pipeline">
+    Discover how agents evolve code based on behavior
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/concepts/architecture">
+    Understand the complete system architecture
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/browser-agent">
+    Full API documentation
+  </Card>
+</CardGroup>

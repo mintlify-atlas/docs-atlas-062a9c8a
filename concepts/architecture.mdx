@@ -1,0 +1,373 @@
+---
+title: Architecture
+description: Understanding Darwin's three-layer architecture and how components work together
+---
+
+## Overview
+
+Darwin is built on a three-layer architecture that enables AI-powered browser automation with continuous learning and self-improvement capabilities. The system combines browser automation, analytics collection, AI analysis, and autonomous code evolution.
+
+## Three-Layer Architecture
+
+<Steps>
+  <Step title="Execution Layer">
+    The browser automation layer that interacts with web applications using Stagehand V3.
+    
+    **Key Components:**
+    - BrowserAgent: Main execution engine
+    - Stagehand Integration: Hybrid mode automation (DOM + coordinates)
+    - Overlay Systems: Timer, analytics, and reasoning overlays
+  </Step>
+  
+  <Step title="Analysis Layer">
+    The intelligence layer that processes behavioral data and identifies UX issues.
+    
+    **Key Components:**
+    - Analyst: AI-powered analysis engine using Gemini
+    - Analytics Processing: Event stream analysis
+    - Issue Detection: Pattern recognition and hypothesis generation
+  </Step>
+  
+  <Step title="Evolution Layer">
+    The autonomous improvement layer that modifies code based on insights.
+    
+    **Key Components:**
+    - Code Evolution: Automated code modifications
+    - Change Tracking: Structured change documentation
+    - Feedback Loop: Continuous improvement cycle
+  </Step>
+</Steps>
+
+## System Components
+
+### Core Components
+
+```typescript
+// Main components in darwin-sdk/core/
+├── browser-agent.ts    // Browser automation orchestrator
+├── analyst.ts          // AI analysis engine
+├── config.ts           // Configuration management
+└── main.ts            // API server and orchestration
+```
+
+#### BrowserAgent
+
+The primary execution component that wraps Stagehand and provides:
+
+- **Hybrid Mode Automation**: Combines DOM manipulation and coordinate-based actions
+- **Thought Tracking**: Captures AI reasoning at each step using the `think` tool
+- **Event Streaming**: Real-time streaming of actions and thoughts
+- **Overlay Injection**: Injects UI overlays for analytics and visualization
+
+See [BrowserAgent](/concepts/browser-agent) for details.
+
+#### Analyst
+
+The AI-powered analysis component that:
+
+- Processes analytics snapshots and thought entries
+- Identifies UX issues with severity ratings (low, medium, high, critical)
+- Generates evidence-based hypotheses
+- Creates actionable recommendations
+- Builds prompts for autonomous code evolution
+
+See [Evolution Pipeline](/concepts/evolution-pipeline) for the complete workflow.
+
+### Configuration System
+
+Darwin uses a layered configuration approach:
+
+```typescript
+interface DarwinConfig {
+  website: string;              // Target URL
+  task: string;                 // Task description
+  model?: string;               // LLM model (default: gemini-3-flash-preview)
+  maxSteps?: number;            // Max execution steps (default: 20)
+  env?: "LOCAL" | "BROWSERBASE"; // Environment
+  verbose?: 0 | 1 | 2;          // Logging level
+  systemPrompt?: string;        // Custom system instructions
+}
+```
+
+Configuration sources (in priority order):
+1. Command-line arguments
+2. Configuration file (`darwin.config.json`)
+3. Default values
+
+### CLI Interface
+
+The command-line interface provides four main commands:
+
+```bash
+# Initialize configuration
+darwin init
+
+# Run browser agent
+darwin run --website "https://example.com" --task "Sign up flow"
+
+# Manage configuration
+darwin config --set-website "https://example.com"
+
+# Run full evolution pipeline
+darwin evolve --target ./demo-app
+```
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/cli/index.ts`
+
+### API Server
+
+The Express-based API server provides programmatic access:
+
+```typescript
+// Endpoints
+POST /api/run          // Run agent (async)
+POST /api/run-sync     // Run agent (synchronous)
+POST /api/evolve       // Run evolution pipeline
+GET  /api/stream/:id   // Server-Sent Events for logs
+GET  /api/session/:id  // Get session status
+GET  /api/sessions     // List all sessions
+GET  /api/metrics      // Get system metrics
+```
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/main.ts`
+
+## Data Flow
+
+### Agent Execution Flow
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant BrowserAgent
+    participant Stagehand
+    participant Browser
+    participant Analytics
+    
+    User->>BrowserAgent: execute(task)
+    BrowserAgent->>Stagehand: init() with hybrid mode
+    Stagehand->>Browser: Launch browser
+    BrowserAgent->>Browser: Inject overlays
+    
+    loop Each Step (max: maxSteps)
+        Stagehand->>Stagehand: think tool (reasoning)
+        Stagehand->>Browser: Perform action
+        Browser->>Analytics: Track event
+        BrowserAgent->>BrowserAgent: Capture thought
+    end
+    
+    BrowserAgent->>User: Return thoughts + result
+```
+
+### Evolution Pipeline Flow
+
+```mermaid
+sequenceDiagram
+    participant CLI
+    participant BrowserAgent
+    participant Analyst
+    participant Gemini
+    participant Codebase
+    
+    CLI->>BrowserAgent: Run agent with task
+    BrowserAgent->>BrowserAgent: Collect thoughts + analytics
+    BrowserAgent->>Analyst: Pass analytics snapshot
+    Analyst->>Gemini: Analyze issues
+    Gemini->>Analyst: Return analysis + problems
+    Analyst->>Gemini: Generate fix prompt
+    Gemini->>Codebase: Apply code changes
+    Gemini->>Analyst: Return changes JSON
+    Analyst->>CLI: Complete with changes
+```
+
+See [Evolution Pipeline](/concepts/evolution-pipeline) for detailed steps.
+
+## Thought Tracking System
+
+Darwin captures AI reasoning throughout execution:
+
+```typescript
+interface ThoughtEntry {
+  step: number;                    // Step number
+  text: string;                    // Reasoning text
+  timestamp: string;               // ISO timestamp
+  source: 'stream' | 'step_finish' | 'tool_result' | 'final_reasoning';
+}
+```
+
+**Thought Sources:**
+- `stream`: Real-time from think tool calls during streaming
+- `step_finish`: From completed step callbacks
+- `tool_result`: From think tool results
+- `final_reasoning`: From final close action
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:194-214`
+
+## Analytics System
+
+Darwin injects analytics tracking into target applications:
+
+### Event Structure
+
+```typescript
+type AnalyticsEvent = Record<string, any>;
+
+interface AnalyticsSnapshot {
+  events: AnalyticsEvent[];  // Array of tracked events
+}
+```
+
+### Event Types
+
+Common events tracked:
+- `session_started`: Session initialization
+- `session_ended`: Session completion with duration
+- `page_view`: Navigation events
+- `click`: User interactions
+- `form_submit`: Form completions
+- Custom events from application
+
+### Storage
+
+Events are persisted to:
+- `events.json`: Current session events (cleared on new run)
+- `saved-events.json`: Historical events across sessions
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/analytics-overlay.ts`
+
+## Session Management
+
+The session manager tracks concurrent agent executions:
+
+```typescript
+// Session lifecycle
+initializing → running → completed
+                      ↓
+                   failed
+```
+
+**Session Data:**
+- Configuration (website, task, model)
+- Status and timestamps
+- Logs (think, action, status, error)
+- Results and errors
+- Step count
+- Code changes (for evolution sessions)
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/agent-sessions.ts`
+
+## Overlay Systems
+
+Darwin injects three overlay types into the browser:
+
+### Timer Overlay
+
+Displays elapsed time since task start.
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/timer-overlay.ts`
+
+### Analytics Overlay
+
+Notifies users that analytics are being collected.
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/analytics-overlay.ts`
+
+### Reasoning Overlay
+
+Displays current AI reasoning in real-time as a subtitle.
+
+Implementation: `/home/daytona/workspace/source/packages/darwin-sdk/core/reasoning-overlay.ts`
+
+## Environment Support
+
+Darwin supports two execution environments:
+
+### LOCAL
+
+- Headful browser (visible window)
+- Local Chrome/Chromium instance
+- Cursor highlighting and overlays visible
+- Best for development and debugging
+
+### BROWSERBASE
+
+- Cloud-based browser execution
+- Requires `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID`
+- Headless mode (no visual output)
+- Best for production and CI/CD
+
+## Model Support
+
+Darwin supports multiple LLM providers:
+
+**Recommended Models:**
+- `google/gemini-3-flash-preview` (default, best balance)
+- `anthropic/claude-sonnet-4-5-20250929`
+- `anthropic/claude-haiku-4-5-20251001`
+
+**Required Environment Variables:**
+- Google: `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY`
+- Anthropic: `ANTHROPIC_API_KEY`
+- OpenAI: `OPENAI_API_KEY`
+
+## Extension Points
+
+### Custom System Prompts
+
+Override the default thinking behavior:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete checkout",
+  systemPrompt: `Your custom instructions...`,
+});
+```
+
+### Event Callbacks
+
+Subscribe to agent events:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Navigate to pricing",
+  onEvent: (type, data) => {
+    if (type === 'think') {
+      console.log('AI reasoning:', data);
+    } else if (type === 'action') {
+      console.log('Action taken:', data.toolName);
+    }
+  },
+});
+```
+
+### MCP Integrations
+
+Add Model Context Protocol servers:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Research competitors",
+  integrations: [
+    `https://mcp.exa.ai/mcp?exaApiKey=${process.env.EXA_API_KEY}`
+  ],
+});
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="BrowserAgent" icon="robot" href="/concepts/browser-agent">
+    Deep dive into the browser automation engine
+  </Card>
+  <Card title="Evolution Pipeline" icon="dna" href="/concepts/evolution-pipeline">
+    Learn how autonomous code evolution works
+  </Card>
+  <Card title="Hybrid Mode" icon="merge" href="/concepts/hybrid-mode">
+    Understand DOM + coordinate-based automation
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get started with Darwin in 5 minutes
+  </Card>
+</CardGroup>

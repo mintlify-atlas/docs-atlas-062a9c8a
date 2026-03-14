@@ -1,0 +1,262 @@
+---
+title: 'Model Context Protocol (MCP)'
+description: 'Extend Darwin agents with MCP integrations to access external tools and data sources'
+icon: 'plug'
+---
+
+## Overview
+
+Darwin supports the Model Context Protocol (MCP), allowing you to extend your browser agents with external tools, APIs, and data sources. MCP integrations provide your agent with additional capabilities beyond standard web automation.
+
+## What is MCP?
+
+Model Context Protocol is a standard for connecting AI agents to external tools and services. With MCP, you can:
+
+- Access external APIs and data sources
+- Integrate specialized tools (search, data analysis, etc.)
+- Extend agent capabilities without modifying core code
+- Use pre-built MCP servers from the ecosystem
+
+## Adding MCP Integrations
+
+### Programmatic Configuration
+
+Add MCP integrations when creating a `BrowserAgent` instance:
+
+```typescript
+import { BrowserAgent } from "darwin-sdk";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Research and summarize product information",
+  integrations: [
+    `https://mcp.exa.ai/mcp?exaApiKey=${process.env.EXA_API_KEY}`
+  ],
+});
+
+await agent.init();
+await agent.execute();
+await agent.close();
+```
+
+### Multiple Integrations
+
+You can add multiple MCP integrations to a single agent:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task here",
+  integrations: [
+    // Search integration
+    `https://mcp.exa.ai/mcp?exaApiKey=${process.env.EXA_API_KEY}`,
+    
+    // Custom MCP server
+    "https://your-mcp-server.com/mcp",
+    
+    // Another integration
+    `https://api.example.com/mcp?apiKey=${process.env.API_KEY}`
+  ],
+});
+```
+
+## Common MCP Integrations
+
+### Exa Search
+
+Integrate Exa's neural search capabilities:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Find and compare competitor pricing",
+  integrations: [
+    `https://mcp.exa.ai/mcp?exaApiKey=${process.env.EXA_API_KEY}`
+  ],
+});
+```
+
+**What it provides:**
+- Semantic web search
+- Content retrieval and analysis
+- Research capabilities
+
+**Required environment variable:**
+```bash
+EXA_API_KEY=your_exa_api_key_here
+```
+
+### Custom MCP Servers
+
+You can create your own MCP servers to expose custom tools:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Process data using custom tools",
+  integrations: [
+    "https://your-domain.com/mcp"
+  ],
+});
+```
+
+## How It Works
+
+When you add MCP integrations:
+
+1. **Initialization**: Darwin passes integrations to the Stagehand agent
+2. **Tool Discovery**: The agent discovers available tools from each MCP server
+3. **Execution**: During task execution, the agent can call MCP tools as needed
+4. **Reasoning**: The agent decides when to use MCP tools based on the task
+
+## Configuration Interface
+
+The `BrowserAgentConfig` interface supports integrations:
+
+```typescript
+interface BrowserAgentConfig {
+  website: string;
+  task: string;
+  integrations?: string[];  // Array of MCP endpoint URLs
+  model?: string;
+  maxSteps?: number;
+  // ... other options
+}
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Secure API Keys">
+    Always use environment variables for API keys, never hardcode them:
+    
+    ```typescript
+    // ✅ Good
+    integrations: [`https://api.com/mcp?key=${process.env.API_KEY}`]
+    
+    // ❌ Bad
+    integrations: ["https://api.com/mcp?key=sk-1234567890"]
+    ```
+  </Accordion>
+
+  <Accordion title="Choose Relevant Integrations">
+    Only add integrations that are relevant to your task:
+    
+    - Search integrations for research tasks
+    - Data integrations for analysis tasks
+    - API integrations for external system interactions
+  </Accordion>
+
+  <Accordion title="Test Integrations Separately">
+    Test MCP endpoints independently before adding them to your agent:
+    
+    ```bash
+    curl "https://mcp.exa.ai/mcp?exaApiKey=YOUR_KEY"
+    ```
+  </Accordion>
+
+  <Accordion title="Monitor Usage">
+    Be aware that MCP integrations may have rate limits or usage costs:
+    
+    - Set appropriate `maxSteps` to prevent excessive API calls
+    - Monitor your integration provider's usage dashboard
+    - Implement error handling for API failures
+  </Accordion>
+</AccordionGroup>
+
+## Environment Variables
+
+Create a `.env` file in your project root:
+
+```bash
+# MCP Integration API Keys
+EXA_API_KEY=your_exa_api_key_here
+CUSTOM_MCP_API_KEY=your_custom_api_key_here
+
+# Model API Keys (required)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key
+```
+
+<Note>
+  Darwin automatically loads environment variables from `.env` files using the `dotenv` package.
+</Note>
+
+## Example Use Cases
+
+### Research Assistant
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://company.com",
+  task: "Research company background and recent news",
+  integrations: [
+    `https://mcp.exa.ai/mcp?exaApiKey=${process.env.EXA_API_KEY}`
+  ],
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 30,
+});
+```
+
+### Data-Driven Automation
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://dashboard.example.com",
+  task: "Extract metrics and cross-reference with external data",
+  integrations: [
+    "https://your-data-api.com/mcp",
+    "https://analytics-mcp.com/mcp"
+  ],
+});
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Integration Not Working">
+    **Check these items:**
+    
+    1. Verify the MCP endpoint URL is correct
+    2. Ensure API keys are properly set in environment variables
+    3. Test the MCP endpoint independently
+    4. Check console logs for integration errors
+    5. Verify the MCP server is running and accessible
+  </Accordion>
+
+  <Accordion title="Agent Not Using Integration">
+    **Possible reasons:**
+    
+    - The task doesn't require the integration's capabilities
+    - The agent is using built-in tools instead
+    - Integration tools may not be relevant to current step
+    
+    **Solutions:**
+    - Make the task description more explicit
+    - Increase verbosity: `verbose: 2`
+    - Check agent logs for tool selection reasoning
+  </Accordion>
+
+  <Accordion title="Rate Limiting Issues">
+    **To handle rate limits:**
+    
+    ```typescript
+    const agent = new BrowserAgent({
+      website: "https://example.com",
+      task: "Your task",
+      integrations: ["https://api.com/mcp"],
+      maxSteps: 15,  // Limit steps to reduce API calls
+    });
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Supported Models" icon="microchip" href="/integrations/models">
+    Learn about AI models compatible with MCP integrations
+  </Card>
+  <Card title="Browserbase" icon="browser" href="/integrations/browserbase">
+    Run agents with MCP in cloud browser environments
+  </Card>
+</CardGroup>

@@ -1,0 +1,408 @@
+---
+title: "Run Agent Tasks"
+description: "Execute browser agent tasks asynchronously or synchronously"
+---
+
+## POST /api/run
+
+Starts a browser agent task asynchronously and returns immediately with a session ID. Use this endpoint for long-running tasks that you want to monitor via streaming.
+
+### Endpoint
+
+```
+POST /api/run
+```
+
+### Request Body
+
+<ParamField path="website" type="string" required>
+  Target website URL to navigate to
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  Task description for the browser agent to execute
+</ParamField>
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  AI model to use for agent reasoning
+</ParamField>
+
+<ParamField path="maxSteps" type="number" default={20}>
+  Maximum number of steps the agent can take
+</ParamField>
+
+<ParamField path="env" type="string" default="LOCAL">
+  Browser environment. Options: `LOCAL`, `BROWSERBASE`
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  API key for external services (e.g., Browserbase)
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  Project ID for external services
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt for the AI agent
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Format for agent thinking output
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST http://localhost:3002/api/run \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://example.com",
+    "task": "Find the pricing page and extract plan details",
+    "model": "google/gemini-3-flash-preview",
+    "maxSteps": 10
+  }'
+```
+
+### Response
+
+<ResponseField name="sessionId" type="string">
+  Unique identifier for the agent session
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Initial status of the task. Returns `"started"`
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable message about the task
+</ResponseField>
+
+<ResponseField name="config" type="object">
+  Configuration used for the task
+  
+  <ResponseField name="config.website" type="string">
+    Target website URL
+  </ResponseField>
+  
+  <ResponseField name="config.task" type="string">
+    Task description
+  </ResponseField>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "sessionId": "session-1710432123456-abc123def",
+  "status": "started",
+  "message": "Browser agent task started",
+  "config": {
+    "website": "https://example.com",
+    "task": "Find the pricing page and extract plan details"
+  }
+}
+```
+
+### Error Responses
+
+**400 Bad Request** - Missing required parameters:
+
+```json
+{
+  "error": "Both 'website' and 'task' are required"
+}
+```
+
+**500 Internal Server Error** - Task execution error:
+
+```json
+{
+  "error": "Error message describing what went wrong"
+}
+```
+
+---
+
+## POST /api/run-sync
+
+Runs a browser agent task synchronously and waits for completion before returning results. Use this endpoint for shorter tasks where you want immediate results.
+
+### Endpoint
+
+```
+POST /api/run-sync
+```
+
+### Request Body
+
+Accepts the same parameters as `/api/run`. See above for details.
+
+<ParamField path="website" type="string" required>
+  Target website URL
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  Task description
+</ParamField>
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  AI model identifier
+</ParamField>
+
+<ParamField path="maxSteps" type="number" default={20}>
+  Maximum steps allowed
+</ParamField>
+
+<ParamField path="env" type="string" default="LOCAL">
+  Browser environment
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST http://localhost:3002/api/run-sync \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://news.ycombinator.com",
+    "task": "Get the top 3 story titles",
+    "maxSteps": 5
+  }'
+```
+
+### Response
+
+<ResponseField name="status" type="string">
+  Completion status. Returns `"completed"`
+</ResponseField>
+
+<ResponseField name="success" type="boolean">
+  Whether the task completed successfully
+</ResponseField>
+
+<ResponseField name="thoughtCount" type="number">
+  Number of thinking steps the agent took
+</ResponseField>
+
+<ResponseField name="thoughts" type="array">
+  Array of thought entries showing agent's reasoning process
+  
+  <ResponseField name="thoughts[].thought" type="string">
+    The agent's thought text
+  </ResponseField>
+  
+  <ResponseField name="thoughts[].action" type="object">
+    Action taken during this step
+  </ResponseField>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "status": "completed",
+  "success": true,
+  "thoughtCount": 4,
+  "thoughts": [
+    {
+      "thought": "I need to navigate to the homepage first",
+      "action": {
+        "type": "navigate",
+        "url": "https://news.ycombinator.com"
+      }
+    },
+    {
+      "thought": "Now I'll extract the top story titles",
+      "action": {
+        "type": "extract",
+        "selector": ".storylink"
+      }
+    }
+  ]
+}
+```
+
+### Error Responses
+
+**400 Bad Request** - Missing required parameters:
+
+```json
+{
+  "error": "Both 'website' and 'task' are required"
+}
+```
+
+**500 Internal Server Error** - Execution error:
+
+```json
+{
+  "error": "Browser initialization failed: ..."
+}
+```
+
+---
+
+## POST /api/evolve
+
+Runs the full evolution pipeline: browser agent → analytics → code generation. This endpoint combines agent execution with AI-powered code evolution.
+
+### Endpoint
+
+```
+POST /api/evolve
+```
+
+### Request Body
+
+Accepts the same parameters as `/api/run`, plus:
+
+<ParamField path="website" type="string" required>
+  Target website URL
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  Task description
+</ParamField>
+
+<ParamField path="targetAppPath" type="string" default="../../demo-app">
+  Path to the target application codebase to evolve
+</ParamField>
+
+<ParamField path="model" type="string">
+  AI model identifier
+</ParamField>
+
+<ParamField path="maxSteps" type="number">
+  Maximum steps for agent
+</ParamField>
+
+### Example Request
+
+```bash
+curl -X POST http://localhost:3002/api/evolve \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "http://localhost:3000",
+    "task": "Test the checkout flow and identify UX issues",
+    "targetAppPath": "/path/to/my-app",
+    "maxSteps": 15
+  }'
+```
+
+### Response
+
+<ResponseField name="sessionId" type="string">
+  Unique session identifier for tracking evolution progress
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Initial status. Returns `"started"`
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Status message
+</ResponseField>
+
+<ResponseField name="config" type="object">
+  Evolution configuration
+  
+  <ResponseField name="config.website" type="string">
+    Target website
+  </ResponseField>
+  
+  <ResponseField name="config.task" type="string">
+    Task description
+  </ResponseField>
+  
+  <ResponseField name="config.targetAppPath" type="string">
+    Path to target application
+  </ResponseField>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "sessionId": "session-1710432456789-xyz789abc",
+  "status": "started",
+  "message": "Evolution pipeline started",
+  "config": {
+    "website": "http://localhost:3000",
+    "task": "Test the checkout flow and identify UX issues",
+    "targetAppPath": "/path/to/my-app"
+  }
+}
+```
+
+### Evolution Pipeline Stages
+
+The evolution pipeline executes four stages:
+
+1. **Browser Agent** - Executes the task and collects agent thoughts
+2. **Analytics Loading** - Loads analytics events from the target app
+3. **Analysis** - AI analyzes agent behavior and analytics to identify issues
+4. **Code Evolution** - AI generates code changes to fix identified issues
+
+Monitor progress by streaming the session logs via `/api/stream/:sessionId`.
+
+### Error Responses
+
+**400 Bad Request**:
+
+```json
+{
+  "error": "Both 'website' and 'task' are required"
+}
+```
+
+**500 Internal Server Error**:
+
+```json
+{
+  "error": "Pipeline error: ..."
+}
+```
+
+## Implementation Details
+
+### Configuration Loading
+
+All endpoints attempt to load a base configuration from `darwin.config.json`. Request body parameters override config file values:
+
+From `packages/darwin-sdk/core/main.ts:52-79`:
+
+```typescript
+let config: DarwinConfig;
+try {
+  config = loadConfig();
+  // Override with request body values
+  if (website) config.website = website;
+  if (task) config.task = task;
+  if (model) config.model = model;
+  // ...
+} catch {
+  // No config file, use request body only
+  config = {
+    website,
+    task,
+    model: model || "google/gemini-3-flash-preview",
+    maxSteps: maxSteps || 20,
+    env: (env as "LOCAL" | "BROWSERBASE") || "LOCAL",
+  };
+}
+```
+
+### Session Creation
+
+Async endpoints (`/api/run`, `/api/evolve`) create a session that can be monitored:
+
+```typescript
+const sessionId = sessionManager.createSession(agentConfig);
+// Task runs asynchronously
+agent.init()
+  .then(() => agent.execute())
+  .then((result) => sessionManager.setSessionResult(sessionId, result))
+  .catch((error) => sessionManager.setSessionError(sessionId, error.message));
+
+res.json({ sessionId, status: "started" });
+```

@@ -1,0 +1,318 @@
+---
+title: "Installation"
+description: "Install Darwin and configure your environment for AI-powered browser automation"
+---
+
+## Prerequisites
+
+Before installing Darwin, ensure you have the following:
+
+<CardGroup cols={2}>
+  <Card title="Node.js" icon="node-js">
+    Node.js version 18.0.0 or higher (required by core dependencies)
+  </Card>
+  <Card title="Chrome/Chromium" icon="chrome">
+    Chrome or Chromium browser installed for LOCAL mode
+  </Card>
+  <Card title="AI Model API Key" icon="key">
+    API key from Google, Anthropic, or OpenAI
+  </Card>
+  <Card title="Terminal Access" icon="terminal">
+    Command line access to run npm commands
+  </Card>
+</CardGroup>
+
+<Note>
+  Darwin is built on **Stagehand V3** (`@browserbasehq/stagehand ^3.0.0`), which provides the core browser automation capabilities.
+</Note>
+
+## Install Darwin
+
+You can install Darwin globally or in a specific project directory.
+
+<CodeGroup>
+
+```bash npm
+npm install darwin-ui
+```
+
+```bash yarn
+yarn add darwin-ui
+```
+
+```bash pnpm
+pnpm add darwin-ui
+```
+
+</CodeGroup>
+
+<Tip>
+  For global installation, add the `-g` flag: `npm install -g darwin-ui`
+</Tip>
+
+## Environment Setup
+
+Darwin requires API keys for AI models. You'll need at least one of the following:
+
+### Required API Keys
+
+Choose the model provider you want to use:
+
+<Tabs>
+  <Tab title="Google (Recommended)">
+    Google's Gemini models offer the best balance of performance and cost for Darwin:
+
+    ```bash
+    export GOOGLE_GENERATIVE_AI_API_KEY=your_api_key_here
+    # or
+    export GEMINI_API_KEY=your_api_key_here
+    ```
+
+    <Steps>
+      <Step title="Get API Key">
+        Visit [Google AI Studio](https://makersuite.google.com/app/apikey) and create an API key
+      </Step>
+      <Step title="Set Environment Variable">
+        Add the key to your `.env` file or export it in your shell
+      </Step>
+      <Step title="Verify">
+        Run `echo $GOOGLE_GENERATIVE_AI_API_KEY` to confirm it's set
+      </Step>
+    </Steps>
+
+    **Recommended model**: `google/gemini-3-flash-preview`
+  </Tab>
+
+  <Tab title="Anthropic">
+    Use Claude models for advanced reasoning:
+
+    ```bash
+    export ANTHROPIC_API_KEY=your_api_key_here
+    ```
+
+    <Steps>
+      <Step title="Get API Key">
+        Sign up at [Anthropic Console](https://console.anthropic.com/) and generate an API key
+      </Step>
+      <Step title="Set Environment Variable">
+        Add the key to your `.env` file or export it in your shell
+      </Step>
+      <Step title="Verify">
+        Run `echo $ANTHROPIC_API_KEY` to confirm it's set
+      </Step>
+    </Steps>
+
+    **Recommended models**:
+    - `anthropic/claude-sonnet-4-5-20250929`
+    - `anthropic/claude-haiku-4-5-20251001`
+  </Tab>
+
+  <Tab title="OpenAI">
+    Use OpenAI models including GPT-4:
+
+    ```bash
+    export OPENAI_API_KEY=your_api_key_here
+    ```
+
+    <Steps>
+      <Step title="Get API Key">
+        Visit [OpenAI API Keys](https://platform.openai.com/api-keys) and create a new key
+      </Step>
+      <Step title="Set Environment Variable">
+        Add the key to your `.env` file or export it in your shell
+      </Step>
+      <Step title="Verify">
+        Run `echo $OPENAI_API_KEY` to confirm it's set
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+### Optional: Browserbase Configuration
+
+For cloud-based browser automation, configure Browserbase:
+
+```bash
+export BROWSERBASE_API_KEY=your_browserbase_api_key
+export BROWSERBASE_PROJECT_ID=your_browserbase_project_id
+```
+
+<Warning>
+  Browserbase mode runs browsers in the cloud. Headful mode (visible browser) only works with `env: "LOCAL"`.
+</Warning>
+
+<Steps>
+  <Step title="Sign up for Browserbase">
+    Create an account at [browserbase.com](https://www.browserbase.com)
+  </Step>
+  <Step title="Get your credentials">
+    Find your API key and Project ID in the Browserbase dashboard
+  </Step>
+  <Step title="Set environment variables">
+    Add both `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID` to your `.env` file
+  </Step>
+</Steps>
+
+## Create .env File
+
+Create a `.env` file in your project root:
+
+```bash .env
+# AI Model API Key (choose one)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key_here
+# ANTHROPIC_API_KEY=your_anthropic_api_key_here
+# OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: Browserbase (for cloud browser automation)
+# BROWSERBASE_API_KEY=your_browserbase_api_key_here
+# BROWSERBASE_PROJECT_ID=your_browserbase_project_id_here
+
+# Optional: Debug mode
+# DEBUG=true
+```
+
+<Note>
+  Darwin uses [dotenv](https://www.npmjs.com/package/dotenv) to automatically load environment variables. The `.env` file is loaded from both the project root and the `packages/darwin-sdk` directory.
+</Note>
+
+## Verify Installation
+
+After installation, verify Darwin is working:
+
+<Steps>
+  <Step title="Check Darwin CLI">
+    Run the Darwin CLI to verify it's installed:
+
+    ```bash
+    npx darwin --version
+    ```
+
+    You should see version `0.0.1` or higher.
+  </Step>
+
+  <Step title="Initialize a config file">
+    Create a default configuration:
+
+    ```bash
+    npx darwin init
+    ```
+
+    This creates a `darwin.config.json` file in your current directory.
+  </Step>
+
+  <Step title="Verify environment variables">
+    Check that your API key is accessible:
+
+    ```bash
+    node -e "require('dotenv').config(); console.log('API Key:', process.env.GOOGLE_GENERATIVE_AI_API_KEY ? 'Set ✓' : 'Not set ✗')"
+    ```
+  </Step>
+
+  <Step title="Run a test automation">
+    Test with a simple task:
+
+    ```bash
+    npx darwin run --website "https://example.com" --task "Read the page title"
+    ```
+
+    You should see the browser open and the agent navigate the page.
+  </Step>
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Error: Config file not found" icon="file-circle-xmark">
+    This error occurs when you run `darwin run` without a config file.
+
+    **Solution**: Run `npx darwin init` to create a default config file, or specify a custom path with `--config`.
+
+    ```bash
+    npx darwin init
+    # or
+    npx darwin run --config my-config.json
+    ```
+  </Accordion>
+
+  <Accordion title="Error: API key not found" icon="key">
+    Darwin can't find your AI model API key.
+
+    **Solution**: Ensure you've set the correct environment variable:
+
+    ```bash
+    # For Google/Gemini
+    export GOOGLE_GENERATIVE_AI_API_KEY=your_key_here
+
+    # For Anthropic
+    export ANTHROPIC_API_KEY=your_key_here
+
+    # For OpenAI
+    export OPENAI_API_KEY=your_key_here
+    ```
+
+    Make sure the `.env` file is in your project root or the environment variable is exported in your shell.
+  </Accordion>
+
+  <Accordion title="Error: BROWSERBASE mode requires API key" icon="cloud">
+    You're using `env: "BROWSERBASE"` but haven't configured Browserbase credentials.
+
+    **Solution**: Either switch to LOCAL mode or configure Browserbase:
+
+    ```bash
+    # Option 1: Use LOCAL mode (in darwin.config.json)
+    {
+      "env": "LOCAL"
+    }
+
+    # Option 2: Set Browserbase credentials
+    export BROWSERBASE_API_KEY=your_key
+    export BROWSERBASE_PROJECT_ID=your_project_id
+    ```
+  </Accordion>
+
+  <Accordion title="Error: Chrome/Chromium not found" icon="chrome">
+    Playwright (used by Stagehand) can't find a Chrome browser.
+
+    **Solution**: Install Playwright browsers:
+
+    ```bash
+    npx playwright install chromium
+    ```
+
+    Or ensure Chrome/Chromium is installed on your system.
+  </Accordion>
+
+  <Accordion title="Node.js version error" icon="node-js">
+    Darwin requires Node.js 18 or higher.
+
+    **Solution**: Update Node.js using [nvm](https://github.com/nvm-sh/nvm) or download from [nodejs.org](https://nodejs.org):
+
+    ```bash
+    # Using nvm
+    nvm install 20
+    nvm use 20
+
+    # Verify version
+    node --version
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+Now that Darwin is installed, you're ready to build your first automation:
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+    Build your first browser automation in minutes
+  </Card>
+  <Card title="CLI Usage" icon="terminal" href="/guides/cli-usage">
+    Learn all Darwin CLI commands
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Customize Darwin for your needs
+  </Card>
+  <Card title="Models Guide" icon="brain" href="/integrations/models">
+    Choose the best AI model for your task
+  </Card>
+</CardGroup>

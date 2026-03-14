@@ -1,0 +1,160 @@
+---
+title: "darwin run"
+description: "Run the browser agent with the configured task"
+---
+
+## Overview
+
+The `darwin run` command executes the browser agent with your configured task. It loads settings from the config file and can override them with command-line options.
+
+## Syntax
+
+```bash
+darwin run [options]
+```
+
+## Options
+
+<ParamField path="-c, --config" type="string" default="darwin.config.json">
+  Path to the configuration file to load
+</ParamField>
+
+<ParamField path="-w, --website" type="string">
+  Override the website URL from the config file
+</ParamField>
+
+<ParamField path="-t, --task" type="string">
+  Override the task description from the config file
+</ParamField>
+
+<ParamField path="-m, --model" type="string">
+  Override the model from the config file
+</ParamField>
+
+<ParamField path="-s, --steps" type="number">
+  Override the maximum number of steps from the config file
+</ParamField>
+
+<ParamField path="--env" type="string" default="LOCAL">
+  Environment to run in: `LOCAL` or `BROWSERBASE`
+</ParamField>
+
+## Examples
+
+### Run with default config
+
+Execute the task using settings from `darwin.config.json`:
+
+```bash
+darwin run
+```
+
+**Output:**
+```
+✓ Task completed
+  Thoughts captured: 12
+
+📋 Thoughts JSON:
+[
+  {
+    "timestamp": "2026-03-14T10:30:00.000Z",
+    "thought": "Navigating to homepage",
+    "action": "navigate"
+  },
+  ...
+]
+```
+
+### Run with custom config file
+
+Use a different configuration file:
+
+```bash
+darwin run --config my-custom-config.json
+```
+
+### Override website and task
+
+Run a one-off task without modifying your config:
+
+```bash
+darwin run --website "https://example.com" --task "Click the login button"
+```
+
+### Override model and steps
+
+Use a different model and limit steps:
+
+```bash
+darwin run --model "gpt-4" --steps 10
+```
+
+### Run with BrowserBase
+
+Execute in the BrowserBase cloud environment:
+
+```bash
+darwin run --env BROWSERBASE
+```
+
+### Combine multiple overrides
+
+Override multiple settings at once:
+
+```bash
+darwin run \
+  --website "https://app.example.com" \
+  --task "Navigate to settings and enable notifications" \
+  --model "claude-3-5-sonnet-20241022" \
+  --steps 20 \
+  --env LOCAL
+```
+
+## Behavior
+
+- Loads configuration from the specified config file (default: `darwin.config.json`)
+- Command-line options override config file values
+- Requires `website` and `task` to be set (either in config or via flags)
+- Initializes and runs the browser agent
+- Captures and outputs thoughts as JSON
+- Exits with code 0 on success, 1 on error
+- Automatically closes the browser when complete
+
+## Error Handling
+
+If the config file is not found:
+
+```
+Error: Config file darwin.config.json not found
+
+Run 'darwin init' to create a configuration file.
+```
+
+If required fields are missing:
+
+```
+Error: Website is required. Set it in config or use --website
+```
+
+```
+Error: Task is required. Set it in config or use --task
+```
+
+## Debug Mode
+
+Enable debug mode to see full stack traces on errors:
+
+```bash
+DEBUG=1 darwin run
+```
+
+## Output
+
+The command outputs:
+
+1. Success message with the number of thoughts captured
+2. Complete thoughts array in JSON format
+3. Each thought includes:
+   - `timestamp`: When the thought occurred
+   - `thought`: Description of what the agent was thinking
+   - `action`: The action taken (navigate, click, type, etc.)

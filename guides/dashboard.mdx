@@ -1,0 +1,508 @@
+---
+title: Dashboard
+description: Monitor and manage Darwin browser automation tasks through the Next.js web dashboard
+---
+
+Darwin includes a Next.js-based web dashboard for monitoring agent sessions, viewing real-time logs, and managing automation tasks.
+
+## Overview
+
+The Darwin Dashboard provides:
+
+- Real-time session monitoring
+- Live log streaming
+- Agent metrics and analytics
+- Evolution pipeline tracking
+- Interactive task management
+
+## Starting the Dashboard
+
+The dashboard runs on **port 3001** by default.
+
+### From the Dashboard Directory
+
+```bash
+cd packages/darwin-sdk/dashboard
+npm install
+npm run dev
+```
+
+The dashboard will be available at `http://localhost:3001`
+
+### Production Build
+
+```bash
+cd packages/darwin-sdk/dashboard
+npm run build
+npm start
+```
+
+<Note>
+The dashboard requires the Darwin API server running on port 3002. See the [API Server](/guides/api-server) guide.
+</Note>
+
+## Dashboard Features
+
+### Home Page
+
+The home page displays key metrics:
+
+<CardGroup cols={2}>
+  <Card title="Total Agents" icon="robot">
+    Total number of agent sessions created
+  </Card>
+  <Card title="Active Sessions" icon="circle-play">
+    Currently running agent sessions
+  </Card>
+  <Card title="Success Rate" icon="chart-line">
+    Percentage of successfully completed tasks
+  </Card>
+  <Card title="Tasks Completed" icon="check">
+    Total number of completed automation tasks
+  </Card>
+</CardGroup>
+
+### Session List
+
+View all agent sessions with:
+
+- Session ID and status
+- Website URL and task description
+- Creation and completion timestamps
+- Step count and max steps
+- Success/failure indicators
+- Real-time status updates
+
+### Session Details
+
+Click on a session to view:
+
+<Tabs>
+  <Tab title="Live Logs">
+    Real-time streaming logs showing:
+    - Thinking steps (💭)
+    - Actions taken (🔧)
+    - Status updates (📊)
+    - Error messages (❌)
+    - Results (✅)
+  </Tab>
+  
+  <Tab title="Session Info">
+    Session metadata:
+    - Session ID
+    - Status (initializing, running, completed, error)
+    - Configuration (website, task, model)
+    - Step progress (e.g., "5 / 20 steps")
+    - Execution time
+  </Tab>
+  
+  <Tab title="Results">
+    Final execution results:
+    - Success/failure status
+    - Final message from agent
+    - Captured thoughts and reasoning
+    - Error details (if failed)
+  </Tab>
+</Tabs>
+
+### Evolution Pipeline
+
+For sessions started with the `evolve` command:
+
+- View analysis results from Gemini
+- See identified UX issues and severity
+- Track code changes made
+- Review before/after comparisons
+
+## API Client Integration
+
+The dashboard communicates with the Darwin API server using the `DarwinAPIClient`:
+
+```typescript
+import { apiClient } from "@/lib/api-client";
+
+// Check API status
+const status = await apiClient.checkStatus();
+
+// Get all sessions
+const sessions = await apiClient.getAllSessions();
+
+// Get session details
+const session = await apiClient.getSessionStatus(sessionId);
+
+// Stream session logs (Server-Sent Events)
+const streamUrl = apiClient.getStreamUrl(sessionId);
+const eventSource = new EventSource(streamUrl);
+
+eventSource.addEventListener("status", (e) => {
+  const data = JSON.parse(e.data);
+  console.log("Status:", data.status);
+});
+
+eventSource.addEventListener("think", (e) => {
+  const data = JSON.parse(e.data);
+  console.log("Thinking:", data.message);
+});
+
+eventSource.addEventListener("action", (e) => {
+  const data = JSON.parse(e.data);
+  console.log("Action:", data.message);
+});
+```
+
+## Configuration
+
+The dashboard reads configuration from environment variables.
+
+### Environment Variables
+
+Create a `.env.local` file in the dashboard directory:
+
+```bash .env.local
+# Darwin API Server URL
+NEXT_PUBLIC_DARWIN_API_URL=http://localhost:3002
+
+# For server-side requests
+DARWIN_API_URL=http://localhost:3002
+```
+
+<Warning>
+**NEXT_PUBLIC** prefix is required for client-side access.
+</Warning>
+
+### Default Configuration
+
+If not set, the dashboard uses:
+
+- API URL: `http://localhost:3002`
+- Dashboard Port: `3001`
+
+## Real-Time Monitoring
+
+The dashboard uses Server-Sent Events (SSE) for real-time updates:
+
+### Event Types
+
+<AccordionGroup>
+  <Accordion title="status">
+    Session status changes:
+    ```json
+    {
+      "status": "running",
+      "sessionId": "abc123",
+      "message": "Status changed to: running"
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="think">
+    Agent thinking steps:
+    ```json
+    {
+      "message": "I see a navigation menu with Products link",
+      "timestamp": "2026-03-14T10:30:00.000Z"
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="action">
+    Agent actions:
+    ```json
+    {
+      "message": "click",
+      "data": { "toolName": "click" },
+      "timestamp": "2026-03-14T10:30:01.000Z"
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="result">
+    Final execution result:
+    ```json
+    {
+      "success": true,
+      "message": "Task completed successfully"
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="error">
+    Error messages:
+    ```json
+    {
+      "message": "Failed to find element"
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Starting Tasks from Dashboard
+
+You can start new agent sessions directly from the dashboard:
+
+### Run Agent Form
+
+<Steps>
+  <Step title="Navigate to Create Task">
+    Click "New Task" or "Run Agent" button
+  </Step>
+  <Step title="Fill in Configuration">
+    - Website URL
+    - Task description
+    - Model selection
+    - Max steps
+    - Environment (LOCAL/BROWSERBASE)
+  </Step>
+  <Step title="Submit">
+    Click "Run Agent" to start execution
+  </Step>
+  <Step title="Monitor">
+    View real-time logs and progress
+  </Step>
+</Steps>
+
+### Evolution Pipeline Form
+
+For evolution tasks:
+
+- Website URL
+- Task description
+- Target app path (e.g., `../demo-app`)
+- Model and execution settings
+
+Click "Start Evolution" to begin the pipeline.
+
+## Dashboard API Methods
+
+The `DarwinAPIClient` provides these methods:
+
+### checkStatus()
+
+```typescript
+const status = await apiClient.checkStatus();
+// { status: "ready", service: "Darwin Browser Agent API" }
+```
+
+### startAgent(config)
+
+```typescript
+const session = await apiClient.startAgent({
+  website: "https://example.com",
+  task: "Find pricing",
+  maxSteps: 20,
+});
+// { sessionId: "abc123", status: "started" }
+```
+
+### getSessionStatus(sessionId)
+
+```typescript
+const session = await apiClient.getSessionStatus("abc123");
+/*
+{
+  id: "abc123",
+  status: "running",
+  config: { website: "...", task: "..." },
+  steps: 5,
+  maxSteps: 20,
+  createdAt: "2026-03-14T10:30:00.000Z"
+}
+*/
+```
+
+### getAllSessions()
+
+```typescript
+const sessions = await apiClient.getAllSessions();
+// Array of session objects
+```
+
+### getMetrics()
+
+```typescript
+const metrics = await apiClient.getMetrics();
+/*
+{
+  totalAgents: 42,
+  activeSessions: 3,
+  successRate: 85,
+  tasksCompleted: 38
+}
+*/
+```
+
+### startEvolve(config)
+
+```typescript
+const session = await apiClient.startEvolve({
+  website: "https://localhost:3000",
+  task: "Complete signup flow",
+  targetAppPath: "../demo-app",
+});
+// { sessionId: "abc123", status: "started" }
+```
+
+### getStreamUrl(sessionId)
+
+```typescript
+const url = apiClient.getStreamUrl("abc123");
+// "http://localhost:3002/api/stream/abc123"
+```
+
+## Metrics and Analytics
+
+The dashboard displays aggregated metrics:
+
+### Session Metrics
+
+- **Total Agents**: Count of all agent sessions
+- **Active Sessions**: Currently running sessions
+- **Success Rate**: Percentage of completed tasks
+- **Tasks Completed**: Total successful completions
+
+### Session Status
+
+<ResponseField name="initializing" type="status">
+  Agent is being initialized
+</ResponseField>
+
+<ResponseField name="running" type="status">
+  Agent is actively executing the task
+</ResponseField>
+
+<ResponseField name="completed" type="status">
+  Task completed successfully
+</ResponseField>
+
+<ResponseField name="error" type="status">
+  Task failed with an error
+</ResponseField>
+
+## Evolution Pipeline View
+
+When running evolution tasks (`darwin evolve`), the dashboard shows:
+
+<Steps>
+  <Step title="Agent Execution">
+    Real-time logs of browser automation
+  </Step>
+  <Step title="Analytics Collection">
+    Number of events collected from the app
+  </Step>
+  <Step title="Gemini Analysis">
+    Issues found and severity levels
+  </Step>
+  <Step title="Code Changes">
+    Files modified and changes made
+  </Step>
+</Steps>
+
+### Example Evolution View
+
+```
+Step 1: Running browser agent...
+✓ Agent completed with 15 thoughts
+
+Step 2: Loading analytics events...
+✓ Loaded 42 events
+
+Step 3: Analyzing data with Gemini...
+✓ Analysis complete: 3 issues found
+  Summary: Users are confused by unclear form validation
+
+  Issues found:
+    1. [HIGH] Form Validation: Error messages don't appear until submission
+    2. [MEDIUM] Button States: Submit button doesn't show loading state
+    3. [LOW] Visual Feedback: No success message after signup
+
+Step 4: Evolving codebase with Gemini...
+✓ Evolution complete!
+✓ Parsed 3 changes from output
+```
+
+## Customizing the Dashboard
+
+The dashboard is a Next.js 14 application and can be customized:
+
+### Directory Structure
+
+```
+dashboard/
+├── app/              # Next.js app router
+│   ├── page.tsx     # Home page with metrics
+│   └── api/         # API routes
+├── components/       # React components
+├── lib/             # Utilities and API client
+│   └── api-client.ts
+└── public/          # Static assets
+```
+
+### Adding Custom Pages
+
+Create new pages in the `app/` directory:
+
+```typescript app/analytics/page.tsx
+export default function AnalyticsPage() {
+  return (
+    <div>
+      <h1>Analytics Dashboard</h1>
+      {/* Your custom analytics */}
+    </div>
+  );
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Dashboard can't connect to API">
+    **Error:** `API server not available`
+    
+    **Solution:**
+    1. Ensure the API server is running on port 3002
+    2. Check `NEXT_PUBLIC_DARWIN_API_URL` is set correctly
+    3. Verify no firewall blocking ports
+    
+    ```bash
+    # Start the API server
+    cd packages/darwin-sdk
+    npm run build
+    node dist/core/main.js
+    ```
+  </Accordion>
+  
+  <Accordion title="Real-time updates not working">
+    **Issue:** Logs don't update in real-time
+    
+    **Solution:**
+    1. Check browser console for EventSource errors
+    2. Verify CORS is enabled on API server
+    3. Check for proxy/reverse proxy interfering with SSE
+  </Accordion>
+  
+  <Accordion title="Session not found">
+    **Error:** `Session not found`
+    
+    **Solution:**
+    - Session may have expired (sessions are in-memory)
+    - Restart the API server to clear sessions
+    - Check session ID is correct
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="API Server" icon="server" href="/guides/api-server">
+    Learn about the Darwin API server
+  </Card>
+  <Card title="CLI Usage" icon="terminal" href="/guides/cli-usage">
+    Use Darwin from the command line
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Configure Darwin settings
+  </Card>
+  <Card title="Programmatic Usage" icon="code" href="/guides/programmatic-usage">
+    Use Darwin in your code
+  </Card>
+</CardGroup>

@@ -1,0 +1,138 @@
+---
+title: "BrowserAgentConfig"
+description: "Configuration interface for browser automation agents"
+---
+
+## Overview
+
+`BrowserAgentConfig` defines the configuration options for creating and running browser automation agents in Darwin. This interface is used when instantiating a `BrowserAgent` to control browser behavior, model selection, execution limits, and event handling.
+
+## Type Definition
+
+```typescript
+export interface BrowserAgentConfig {
+  website: string;
+  task: string;
+  taskName?: string;
+  model?: string;
+  maxSteps?: number;
+  env?: "LOCAL" | "BROWSERBASE";
+  apiKey?: string;
+  projectId?: string;
+  verbose?: 0 | 1 | 2;
+  systemPrompt?: string;
+  thinkingFormat?: string;
+  onEvent?: (type: "think" | "action" | "status" | "error", data: any) => void;
+}
+```
+
+## Properties
+
+<ParamField path="website" type="string" required>
+  The target website URL for the browser agent to navigate to and interact with.
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  The task description that the browser agent should accomplish. This is used as the instruction for the AI model.
+</ParamField>
+
+<ParamField path="taskName" type="string">
+  Optional task name or title for analytics tracking. This is separate from the task description and is used for identifying tasks in analytics dashboards.
+</ParamField>
+
+<ParamField path="model" type="string">
+  The AI model to use for browser automation. Defaults to `"google/gemini-3-flash-preview"` if not specified.
+</ParamField>
+
+<ParamField path="maxSteps" type="number">
+  Maximum number of steps the agent can take before terminating. Defaults to `20` if not specified.
+</ParamField>
+
+<ParamField path="env" type="'LOCAL' | 'BROWSERBASE'">
+  The browser environment to use:
+  - `LOCAL`: Run browser locally
+  - `BROWSERBASE`: Use BrowserBase cloud service
+  
+  Defaults to `"LOCAL"` if not specified.
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  BrowserBase API key. Required when `env` is set to `"BROWSERBASE"`. Can also be set via `BROWSERBASE_API_KEY` environment variable.
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  BrowserBase project ID. Required when `env` is set to `"BROWSERBASE"`. Can also be set via `BROWSERBASE_PROJECT_ID` environment variable.
+</ParamField>
+
+<ParamField path="verbose" type="0 | 1 | 2">
+  Verbosity level for logging:
+  - `0`: Silent
+  - `1`: Info level (default)
+  - `2`: Verbose/debug level
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt to guide the agent's behavior. If not provided, a default system prompt is used that encourages the agent to think before acting and provide reasoning for its actions.
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Custom format instructions for how the agent should structure its thinking output.
+</ParamField>
+
+<ParamField path="onEvent" type="(type: 'think' | 'action' | 'status' | 'error', data: any) => void">
+  Callback function that is invoked when the agent emits events during execution. Event types include:
+  - `think`: When the agent is reasoning about its next action
+  - `action`: When the agent performs an action (with tool name and arguments)
+  - `status`: Status updates (e.g., "running")
+  - `error`: When an error occurs
+</ParamField>
+
+## Usage Example
+
+```typescript
+import { BrowserAgent } from "darwin-sdk";
+
+const config: BrowserAgentConfig = {
+  website: "https://example.com",
+  task: "Find the pricing page and extract the premium plan cost",
+  taskName: "Extract Premium Pricing",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 15,
+  env: "LOCAL",
+  verbose: 1,
+  onEvent: (type, data) => {
+    console.log(`Event: ${type}`, data);
+  },
+};
+
+const agent = new BrowserAgent(config);
+await agent.init();
+const result = await agent.execute();
+await agent.close();
+```
+
+## BrowserBase Configuration
+
+When using the BrowserBase environment, you must provide authentication credentials:
+
+```typescript
+const config: BrowserAgentConfig = {
+  website: "https://example.com",
+  task: "Navigate and extract data",
+  env: "BROWSERBASE",
+  apiKey: "your-browserbase-api-key",
+  projectId: "your-project-id",
+};
+```
+
+Alternatively, set environment variables:
+
+```bash
+export BROWSERBASE_API_KEY="your-api-key"
+export BROWSERBASE_PROJECT_ID="your-project-id"
+```
+
+## Related Types
+
+- [ThoughtEntry](/api/types/thought-entry) - Represents reasoning thoughts generated during execution
+- [DarwinConfig](/api/types/darwin-config) - Configuration for file-based Darwin setups

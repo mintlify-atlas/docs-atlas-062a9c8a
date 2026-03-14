@@ -1,0 +1,479 @@
+---
+title: 'AI Models'
+description: 'Configure and choose AI models for your Darwin browser agents'
+icon: 'microchip'
+---
+
+## Overview
+
+Darwin supports multiple AI model providers, giving you flexibility to choose the best model for your automation tasks. Each model offers different capabilities, speeds, and costs.
+
+## Supported Providers
+
+Darwin works with three major AI providers:
+
+<CardGroup cols={3}>
+  <Card title="Google" icon="google">
+    Gemini models with strong reasoning
+  </Card>
+  <Card title="Anthropic" icon="message-bot">
+    Claude models for complex tasks
+  </Card>
+  <Card title="OpenAI" icon="openai">
+    GPT models for general automation
+  </Card>
+</CardGroup>
+
+## Model Configuration
+
+### Default Model
+
+Darwin uses Google's Gemini Flash by default:
+
+```typescript
+import { BrowserAgent } from "darwin-sdk";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the sign up button",
+  // model defaults to "google/gemini-3-flash-preview"
+});
+```
+
+### Specifying a Model
+
+Override the default model in your configuration:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task here",
+  model: "anthropic/claude-sonnet-4-5-20250929",
+});
+```
+
+### Configuration File
+
+Set the model in `darwin.config.json`:
+
+```json darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Navigate to the pricing page",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20
+}
+```
+
+### CLI Override
+
+Override the model from the command line:
+
+```bash
+npx darwin run --model "anthropic/claude-sonnet-4-5-20250929"
+```
+
+## Recommended Models
+
+For Darwin's hybrid mode (DOM + coordinate-based actions), these models are recommended:
+
+<Tabs>
+  <Tab title="Google Gemini (Recommended)">
+    ### Gemini Flash 3 Preview
+    
+    ```typescript
+    model: "google/gemini-3-flash-preview"
+    ```
+    
+    **Best for:**
+    - General web automation
+    - Fast execution
+    - Cost-effective operations
+    - Real-time interactions
+    
+    **Characteristics:**
+    - Excellent balance of speed and capability
+    - Optimized for tool use
+    - Good at visual understanding
+    - Lower latency than other models
+  </Tab>
+  
+  <Tab title="Anthropic Claude">
+    ### Claude Sonnet 4.5
+    
+    ```typescript
+    model: "anthropic/claude-sonnet-4-5-20250929"
+    ```
+    
+    **Best for:**
+    - Complex multi-step tasks
+    - Tasks requiring deep reasoning
+    - Content analysis and extraction
+    - Detailed decision-making
+    
+    ### Claude Haiku 4.5
+    
+    ```typescript
+    model: "anthropic/claude-haiku-4-5-20251001"
+    ```
+    
+    **Best for:**
+    - Simple, fast automation
+    - High-volume tasks
+    - Cost-sensitive operations
+    - Quick form filling
+  </Tab>
+  
+  <Tab title="OpenAI GPT">
+    ### GPT-4 Models
+    
+    ```typescript
+    model: "openai/gpt-4o"
+    ```
+    
+    **Best for:**
+    - Standard automation workflows
+    - Mixed text and vision tasks
+    - Integration with OpenAI ecosystem
+    
+    <Note>
+      OpenAI models are supported through Stagehand's model abstraction layer.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Model Selection Guide
+
+Choose your model based on your requirements:
+
+| Priority | Recommended Model | Provider |
+|----------|------------------|----------|
+| **Speed** | `google/gemini-3-flash-preview` | Google |
+| **Cost** | `anthropic/claude-haiku-4-5-20251001` | Anthropic |
+| **Reasoning** | `anthropic/claude-sonnet-4-5-20250929` | Anthropic |
+| **Balance** | `google/gemini-3-flash-preview` | Google |
+
+## API Keys
+
+Each model provider requires an API key. Set the appropriate environment variable:
+
+<Tabs>
+  <Tab title="Google">
+    ```bash .env
+    GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key_here
+    # OR
+    GEMINI_API_KEY=your_google_api_key_here
+    ```
+    
+    **Get your API key:**
+    1. Visit [Google AI Studio](https://makersuite.google.com/app/apikey)
+    2. Create a new API key
+    3. Copy and add to your `.env` file
+  </Tab>
+  
+  <Tab title="Anthropic">
+    ```bash .env
+    ANTHROPIC_API_KEY=your_anthropic_api_key_here
+    ```
+    
+    **Get your API key:**
+    1. Visit [Anthropic Console](https://console.anthropic.com/)
+    2. Navigate to API Keys
+    3. Create a new key
+    4. Copy and add to your `.env` file
+  </Tab>
+  
+  <Tab title="OpenAI">
+    ```bash .env
+    OPENAI_API_KEY=your_openai_api_key_here
+    ```
+    
+    **Get your API key:**
+    1. Visit [OpenAI Platform](https://platform.openai.com/api-keys)
+    2. Create a new secret key
+    3. Copy and add to your `.env` file
+  </Tab>
+</Tabs>
+
+<Warning>
+  Keep your API keys secure! Never commit `.env` files to version control. Add `.env` to your `.gitignore` file.
+</Warning>
+
+## Environment Setup
+
+Darwin automatically loads environment variables from `.env` files:
+
+```bash .env
+# Choose the provider for your model
+# Google (default)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key_here
+
+# Anthropic (if using Claude models)
+ANTHROPIC_API_KEY=your_anthropic_api_key_here
+
+# OpenAI (if using GPT models)
+OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: Browserbase (for remote browsers)
+BROWSERBASE_API_KEY=your_browserbase_api_key_here
+BROWSERBASE_PROJECT_ID=your_browserbase_project_id_here
+```
+
+<Info>
+  Place the `.env` file in your project root directory or in the `packages/darwin-sdk` directory.
+</Info>
+
+## Model Interface
+
+The `BrowserAgentConfig` interface accepts model configuration:
+
+```typescript
+interface BrowserAgentConfig {
+  website: string;
+  task: string;
+  model?: string;        // Model identifier (e.g., "google/gemini-3-flash-preview")
+  maxSteps?: number;     // Maximum steps for task execution
+  env?: "LOCAL" | "BROWSERBASE";
+  verbose?: 0 | 1 | 2;   // Logging verbosity
+  systemPrompt?: string; // Custom system instructions
+}
+```
+
+## Custom System Prompts
+
+Customize model behavior with system prompts:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Find and click the checkout button",
+  model: "google/gemini-3-flash-preview",
+  systemPrompt: `You are an expert e-commerce automation assistant.
+    Focus on accurate product selection and secure checkout flows.
+    Always verify prices before proceeding.`,
+});
+```
+
+## Model Parameters
+
+### Max Steps
+
+Control how many actions the model can take:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 30,  // Default is 20
+});
+```
+
+**Guidelines:**
+- Simple tasks: 10-15 steps
+- Medium tasks: 20-30 steps
+- Complex tasks: 30-50 steps
+
+### Verbosity
+
+Control logging detail:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task",
+  verbose: 2,  // 0 = quiet, 1 = info (default), 2 = debug
+});
+```
+
+## Streaming Support
+
+All models support streaming for real-time feedback:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task",
+  model: "google/gemini-3-flash-preview",
+});
+
+const { thoughts, result } = await agent.execute();
+
+// Thoughts are captured in real-time during execution
+console.log(thoughts); // Array of reasoning steps
+```
+
+Streaming is automatically enabled and provides:
+- Real-time reasoning visibility
+- Progress tracking
+- Tool call observation
+- Thought process capture
+
+## Programmatic Examples
+
+### Switching Models for Different Tasks
+
+```typescript
+import { BrowserAgent } from "darwin-sdk";
+
+// Fast task - use Gemini Flash
+const quickAgent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the login button",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 10,
+});
+
+// Complex task - use Claude Sonnet
+const complexAgent = new BrowserAgent({
+  website: "https://research-site.com",
+  task: "Analyze and compare pricing across multiple pages",
+  model: "anthropic/claude-sonnet-4-5-20250929",
+  maxSteps: 40,
+});
+```
+
+### Model with Custom Configuration
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete the multi-step registration form",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 25,
+  verbose: 2,
+  systemPrompt: `You are filling out a registration form.
+    Take your time to ensure accuracy.
+    Always verify information before submitting.`,
+});
+
+await agent.init();
+const { thoughts, result, steps } = await agent.execute();
+
+console.log(`Completed in ${steps} steps`);
+console.log(`Success: ${result.success}`);
+await agent.close();
+```
+
+## CLI Model Management
+
+### Set Default Model
+
+```bash
+npx darwin config --set-model "google/gemini-3-flash-preview"
+```
+
+### View Current Configuration
+
+```bash
+npx darwin config
+```
+
+### One-Time Model Override
+
+```bash
+npx darwin run \
+  --model "anthropic/claude-sonnet-4-5-20250929" \
+  --website "https://example.com" \
+  --task "Your task here"
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Start with the Default">
+    Begin with `google/gemini-3-flash-preview` for most tasks. It offers:
+    - Fast execution
+    - Good reasoning capabilities
+    - Lower costs
+    - Reliable tool usage
+  </Accordion>
+
+  <Accordion title="Optimize for Cost">
+    For high-volume automation:
+    
+    ```typescript
+    model: "anthropic/claude-haiku-4-5-20251001",
+    maxSteps: 15,  // Limit steps to reduce costs
+    ```
+  </Accordion>
+
+  <Accordion title="Complex Tasks Need Reasoning">
+    For multi-step analysis or decision-making:
+    
+    ```typescript
+    model: "anthropic/claude-sonnet-4-5-20250929",
+    maxSteps: 40,
+    verbose: 2,  // See detailed reasoning
+    ```
+  </Accordion>
+
+  <Accordion title="Test Different Models">
+    Experiment to find the best model for your specific use case:
+    
+    ```typescript
+    const models = [
+      "google/gemini-3-flash-preview",
+      "anthropic/claude-sonnet-4-5-20250929",
+      "anthropic/claude-haiku-4-5-20251001",
+    ];
+    
+    for (const model of models) {
+      const agent = new BrowserAgent({
+        website: "https://example.com",
+        task: "Your test task",
+        model,
+      });
+      // Test and compare results
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="API Key Not Found">
+    **Error:** `API key not found` or authentication errors
+    
+    **Solution:**
+    1. Verify `.env` file exists in project root
+    2. Check environment variable name matches provider:
+       - Google: `GOOGLE_GENERATIVE_AI_API_KEY` or `GEMINI_API_KEY`
+       - Anthropic: `ANTHROPIC_API_KEY`
+       - OpenAI: `OPENAI_API_KEY`
+    3. Restart your terminal/IDE after adding the key
+    4. Verify no extra spaces in the `.env` file
+  </Accordion>
+
+  <Accordion title="Model Not Responding">
+    **Symptoms:** Agent hangs or times out
+    
+    **Solutions:**
+    - Increase `maxSteps` for complex tasks
+    - Check your API key has sufficient credits
+    - Try a different model
+    - Increase `verbose` to see where it's stuck
+  </Accordion>
+
+  <Accordion title="Poor Performance">
+    **If the model is making mistakes:**
+    
+    1. Try a more capable model (Sonnet instead of Haiku)
+    2. Add a custom system prompt with specific instructions
+    3. Increase `maxSteps` to give more time
+    4. Simplify the task description
+    5. Increase verbosity to debug reasoning
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="MCP Integrations" icon="plug" href="/integrations/mcp">
+    Extend model capabilities with external tools
+  </Card>
+  <Card title="Browserbase" icon="browser" href="/integrations/browserbase">
+    Run models in cloud browser environments
+  </Card>
+</CardGroup>

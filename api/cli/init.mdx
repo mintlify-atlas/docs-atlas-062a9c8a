@@ -1,0 +1,69 @@
+---
+title: "darwin init"
+description: "Create a default configuration file"
+---
+
+## Overview
+
+The `darwin init` command creates a default configuration file for Darwin. This is typically the first command you run when setting up a new Darwin project.
+
+## Syntax
+
+```bash
+darwin init [options]
+```
+
+## Options
+
+<ParamField path="-c, --config" type="string" default="darwin.config.json">
+  Path to the configuration file to create
+</ParamField>
+
+## Examples
+
+### Create default config
+
+Create a configuration file with the default name:
+
+```bash
+darwin init
+```
+
+**Output:**
+```
+✓ Configuration file created!
+
+Edit darwin.config.json to set your website and task, then run:
+  darwin run
+```
+
+### Create config with custom path
+
+Specify a custom path for the configuration file:
+
+```bash
+darwin init --config my-config.json
+```
+
+**Output:**
+```
+✓ Configuration file created!
+
+Edit my-config.json to set your website and task, then run:
+  darwin run
+```
+
+## Behavior
+
+- Creates a new configuration file at the specified path
+- If the file already exists, the command will fail with an error
+- The created config file contains default values that you can customize
+- After running `init`, edit the config file to set your website and task before running `darwin run`
+
+## Next Steps
+
+After initializing your config:
+
+1. Edit the configuration file to set your `website` and `task`
+2. Run [`darwin run`](/api/cli/run) to execute your task
+3. Or use [`darwin config`](/api/cli/config) to update settings programmatically

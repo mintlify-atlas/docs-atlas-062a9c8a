@@ -1,0 +1,181 @@
+---
+title: "DarwinConfig"
+description: "Configuration interface for file-based Darwin setup"
+---
+
+## Overview
+
+`DarwinConfig` defines the configuration structure for Darwin when using file-based configuration (typically `darwin.config.json`). This interface is similar to `BrowserAgentConfig` but is designed for loading configuration from JSON files rather than programmatic instantiation.
+
+## Type Definition
+
+```typescript
+export interface DarwinConfig {
+  website: string;
+  task: string;
+  model?: string;
+  maxSteps?: number;
+  env?: "LOCAL" | "BROWSERBASE";
+  apiKey?: string;
+  projectId?: string;
+  verbose?: 0 | 1 | 2;
+  systemPrompt?: string;
+  thinkingFormat?: string;
+}
+```
+
+## Properties
+
+<ParamField path="website" type="string" required>
+  The target website URL for the browser agent to navigate to and interact with.
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  The task description that the browser agent should accomplish.
+</ParamField>
+
+<ParamField path="model" type="string">
+  The AI model to use for browser automation. Defaults to `"google/gemini-3-flash-preview"` if not specified.
+</ParamField>
+
+<ParamField path="maxSteps" type="number">
+  Maximum number of steps the agent can take before terminating. Defaults to `20` if not specified.
+</ParamField>
+
+<ParamField path="env" type="'LOCAL' | 'BROWSERBASE'">
+  The browser environment to use:
+  - `LOCAL`: Run browser locally
+  - `BROWSERBASE`: Use BrowserBase cloud service
+  
+  Defaults to `"LOCAL"` if not specified.
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  BrowserBase API key. Required when `env` is set to `"BROWSERBASE"`. Can also be set via `BROWSERBASE_API_KEY` environment variable.
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  BrowserBase project ID. Required when `env` is set to `"BROWSERBASE"`. Can also be set via `BROWSERBASE_PROJECT_ID` environment variable.
+</ParamField>
+
+<ParamField path="verbose" type="0 | 1 | 2">
+  Verbosity level for logging:
+  - `0`: Silent
+  - `1`: Info level (default)
+  - `2`: Verbose/debug level
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt to guide the agent's behavior. If not provided, a default system prompt is used.
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Custom format instructions for how the agent should structure its thinking output.
+</ParamField>
+
+## Usage Example
+
+### Creating a Configuration File
+
+Create a `darwin.config.json` file in your project root:
+
+```json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button and fill out the registration form",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+### Loading Configuration
+
+```typescript
+import { loadConfig } from "darwin-sdk";
+
+// Load from default path (darwin.config.json)
+const config = loadConfig();
+
+// Or specify a custom path
+const config = loadConfig("./custom-config.json");
+```
+
+### Creating Default Configuration
+
+```typescript
+import { createDefaultConfig } from "darwin-sdk";
+
+// Creates a default darwin.config.json file
+createDefaultConfig();
+
+// Or create at a custom path
+createDefaultConfig("./my-config.json");
+```
+
+### Saving Configuration
+
+```typescript
+import { saveConfig } from "darwin-sdk";
+
+const config: DarwinConfig = {
+  website: "https://example.com",
+  task: "Navigate and extract data",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 15,
+  env: "LOCAL",
+};
+
+saveConfig(config);
+```
+
+### Converting to BrowserAgentConfig
+
+```typescript
+import { loadConfig, toBrowserAgentConfig } from "darwin-sdk";
+import { BrowserAgent } from "darwin-sdk";
+
+const darwinConfig = loadConfig();
+const agentConfig = toBrowserAgentConfig(darwinConfig);
+
+const agent = new BrowserAgent(agentConfig);
+```
+
+## Validation
+
+When loading a configuration file with `loadConfig()`, the following validations are performed:
+
+- The file must exist and contain valid JSON
+- The `website` field is required
+- The `task` field is required
+
+If validation fails, an error is thrown with a descriptive message.
+
+## Default Configuration
+
+When using `createDefaultConfig()`, the following default values are used:
+
+```json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button and fill out the registration form",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+## Differences from BrowserAgentConfig
+
+`DarwinConfig` is a subset of `BrowserAgentConfig`. The main differences are:
+
+- `DarwinConfig` does not include the `taskName` field
+- `DarwinConfig` does not include the `onEvent` callback (as it's designed for file-based configuration)
+- `DarwinConfig` can be converted to `BrowserAgentConfig` using the `toBrowserAgentConfig()` function
+
+## Related Types
+
+- [BrowserAgentConfig](/api/types/browser-agent-config) - Programmatic configuration for browser agents
+- [ThoughtEntry](/api/types/thought-entry) - Represents reasoning thoughts generated during execution

@@ -1,0 +1,364 @@
+---
+title: CLI Usage
+description: Learn how to use Darwin's command-line interface to automate browser tasks
+---
+
+Darwin provides a powerful CLI for browser automation tasks. This guide covers all available commands and their options.
+
+## Installation
+
+First, install and build the Darwin SDK:
+
+```bash
+cd packages/darwin-sdk
+npm install
+npm run build
+```
+
+For development, you can use the dev mode without building:
+
+```bash
+npm run dev <command>
+```
+
+## Available Commands
+
+Darwin provides four main commands:
+
+<Steps>
+  <Step title="Initialize Configuration">
+    Create a configuration file to get started
+  </Step>
+  <Step title="Run Tasks">
+    Execute browser automation tasks
+  </Step>
+  <Step title="Manage Config">
+    Update configuration values
+  </Step>
+  <Step title="Evolve Applications">
+    Run the full evolution pipeline
+  </Step>
+</Steps>
+
+## darwin init
+
+Create a default configuration file in your current directory.
+
+### Usage
+
+<CodeGroup>
+```bash Production
+npx darwin init
+```
+
+```bash Development
+npm run dev init
+```
+
+```bash Custom Path
+npx darwin init --config custom-config.json
+```
+</CodeGroup>
+
+### Options
+
+| Option | Alias | Description | Default |
+|--------|-------|-------------|--------|
+| `--config <path>` | `-c` | Path to config file | `darwin.config.json` |
+
+### Example
+
+```bash
+$ npx darwin init
+✓ Configuration file created!
+
+Edit darwin.config.json to set your website and task, then run:
+  darwin run
+```
+
+This creates a `darwin.config.json` file with default values:
+
+```json darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button and fill out the registration form",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+## darwin run
+
+Execute the browser agent with a configured task. The browser will open in headful mode, and you'll see real-time cursor movement and reasoning logs.
+
+### Usage
+
+<CodeGroup>
+```bash Basic
+npx darwin run
+```
+
+```bash Override Website
+npx darwin run --website "https://github.com" --task "Find the pricing page"
+```
+
+```bash Custom Model
+npx darwin run --model "anthropic/claude-sonnet-4-5-20250929" --steps 30
+```
+
+```bash Browserbase Mode
+npx darwin run --env BROWSERBASE
+```
+</CodeGroup>
+
+### Options
+
+| Option | Alias | Description | Default |
+|--------|-------|-------------|--------|
+| `--config <path>` | `-c` | Path to config file | `darwin.config.json` |
+| `--website <url>` | `-w` | Override website URL | From config |
+| `--task <task>` | `-t` | Override task description | From config |
+| `--model <model>` | `-m` | Override model | From config |
+| `--steps <number>` | `-s` | Override max steps | From config |
+| `--env <env>` | | Environment: LOCAL or BROWSERBASE | `LOCAL` |
+
+### Supported Models
+
+<Tabs>
+  <Tab title="Google (Recommended)">
+    ```bash
+    npx darwin run --model "google/gemini-3-flash-preview"
+    ```
+    
+    Best balance of speed and accuracy for browser automation.
+  </Tab>
+  <Tab title="Anthropic">
+    ```bash
+    npx darwin run --model "anthropic/claude-sonnet-4-5-20250929"
+    ```
+    
+    High accuracy for complex tasks.
+  </Tab>
+  <Tab title="OpenAI">
+    ```bash
+    npx darwin run --model "openai/gpt-4"
+    ```
+    
+    Good for general automation tasks.
+  </Tab>
+</Tabs>
+
+### Example Output
+
+```bash
+$ npx darwin run --website "https://example.com" --task "Find the contact page"
+
+Initializing Stagehand browser agent...
+Stagehand initialized successfully
+Navigating to: https://example.com
+Page loaded, starting task execution...
+
+💭 Thinking: I see the homepage with a navigation menu at the top
+🔧 Action: click
+💭 Thinking: I found a "Contact" link in the navigation
+🔧 Action: click
+
+✓ Task completed
+  Thoughts captured: 12
+
+📋 Thoughts JSON:
+[
+  {
+    "step": 1,
+    "text": "I see the homepage with a navigation menu at the top",
+    "timestamp": "2026-03-14T10:30:00.000Z",
+    "source": "stream"
+  },
+  ...
+]
+```
+
+## darwin config
+
+Manage configuration values without manually editing the JSON file.
+
+### Usage
+
+<CodeGroup>
+```bash Set Website
+npx darwin config --set-website "https://example.com"
+```
+
+```bash Set Task
+npx darwin config --set-task "Navigate to the pricing page"
+```
+
+```bash Set Model
+npx darwin config --set-model "google/gemini-3-flash-preview"
+```
+
+```bash Set Max Steps
+npx darwin config --set-steps 30
+```
+</CodeGroup>
+
+### Options
+
+| Option | Description |
+|--------|-------------|
+| `--config <path>` | Path to config file (default: `darwin.config.json`) |
+| `--set-website <url>` | Set website URL |
+| `--set-task <task>` | Set task description |
+| `--set-model <model>` | Set model |
+| `--set-steps <number>` | Set max steps |
+
+### Example
+
+```bash
+$ npx darwin config --set-website "https://github.com" --set-task "Find repositories"
+✓ Configuration updated: darwin.config.json
+{
+  "website": "https://github.com",
+  "task": "Find repositories",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+<Note>
+If the config file doesn't exist, `darwin config` will create one automatically with default values.
+</Note>
+
+## darwin evolve
+
+Run the full evolution pipeline: browser agent → analyze user behavior → AI updates code.
+
+### Usage
+
+<CodeGroup>
+```bash Basic
+npx darwin evolve
+```
+
+```bash Custom Target
+npx darwin evolve --target "../my-app"
+```
+
+```bash Full Override
+npx darwin evolve \
+  --website "https://example.com" \
+  --task "Complete checkout flow" \
+  --target "../my-app"
+```
+</CodeGroup>
+
+### Options
+
+| Option | Alias | Description | Default |
+|--------|-------|-------------|--------|
+| `--config <path>` | `-c` | Path to config file | `darwin.config.json` |
+| `--website <url>` | `-w` | Override website URL | From config |
+| `--task <task>` | `-t` | Override task description | From config |
+| `--model <model>` | `-m` | Override model | From config |
+| `--steps <number>` | `-s` | Override max steps | From config |
+| `--env <env>` | | Environment: LOCAL or BROWSERBASE | `LOCAL` |
+| `--target <path>` | | Target app path for Gemini to modify | `../demo-app` |
+
+### How It Works
+
+<Steps>
+  <Step title="Run Browser Agent">
+    The agent executes your task and captures user thoughts and interactions
+  </Step>
+  <Step title="Load Analytics Events">
+    Collects analytics data from `events.json` in your target app
+  </Step>
+  <Step title="Analyze with Gemini">
+    AI analyzes user behavior and identifies UX issues
+  </Step>
+  <Step title="Evolve Codebase">
+    Gemini automatically updates your code to fix identified issues
+  </Step>
+</Steps>
+
+### Example Output
+
+```bash
+$ npx darwin evolve --website "https://localhost:3000" --task "Sign up for account"
+
+🧬 Darwin Evolution Pipeline
+
+  Website: https://localhost:3000
+  Task: Sign up for account
+  Target: /path/to/demo-app
+
+Clearing previous events...
+✓ Events cleared
+
+Step 1: Running browser agent...
+💭 Thinking: I see a sign up form with email and password fields
+🔧 Action: fill
+✓ Agent completed with 15 thoughts
+
+Step 2: Loading analytics events...
+✓ Loaded 42 events
+
+Step 3: Analyzing data with Gemini...
+✓ Analysis complete: 3 issues found
+  Summary: Users are confused by unclear form validation messages
+
+  Issues found:
+    1. [HIGH] Form Validation: Error messages don't appear until after submission
+    2. [MEDIUM] Button States: Submit button doesn't show loading state
+    3. [LOW] Visual Feedback: No success message after signup
+
+Step 4: Evolving codebase with Gemini...
+
+✓ Evolution complete!
+```
+
+## Environment Variables
+
+CLI commands read environment variables from `.env` files. See the [Configuration](/guides/configuration) guide for details.
+
+<Note>
+The CLI automatically loads `.env` from both the project root and current directory.
+</Note>
+
+## Debug Mode
+
+Enable debug output by setting the `DEBUG` environment variable:
+
+```bash
+DEBUG=1 npx darwin run
+```
+
+This will print full stack traces on errors and additional diagnostic information.
+
+## Exit Codes
+
+| Code | Meaning |
+|------|--------|
+| `0` | Success |
+| `1` | Error (task failed, config missing, etc.) |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Programmatic Usage" icon="code" href="/guides/programmatic-usage">
+    Use Darwin in your TypeScript/JavaScript code
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Learn about all configuration options
+  </Card>
+  <Card title="Dashboard" icon="chart-line" href="/guides/dashboard">
+    Monitor tasks in the web dashboard
+  </Card>
+  <Card title="API Server" icon="server" href="/guides/api-server">
+    Start the REST API server
+  </Card>
+</CardGroup>

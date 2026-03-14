@@ -1,0 +1,551 @@
+---
+title: 'Browserbase'
+description: 'Run Darwin agents in cloud browser environments with Browserbase'
+icon: 'cloud'
+---
+
+## Overview
+
+Browserbase provides cloud-based browser environments for running Darwin agents at scale. Instead of running browsers locally, you can execute automation tasks in secure, managed browser instances in the cloud.
+
+## What is Browserbase?
+
+Browserbase is a cloud browser infrastructure that:
+
+- Provides on-demand browser instances
+- Handles browser lifecycle management
+- Offers enhanced security and isolation
+- Enables headless automation at scale
+- Integrates seamlessly with Stagehand and Darwin
+
+<Info>
+  Browserbase is ideal for production deployments, CI/CD pipelines, and running automation at scale.
+</Info>
+
+## Local vs Browserbase
+
+<CardGroup cols={2}>
+  <Card title="LOCAL Mode" icon="laptop">
+    **Best for:**
+    - Development and testing
+    - Visual debugging
+    - Small-scale automation
+    - Interactive development
+    
+    **Characteristics:**
+    - Visible browser window
+    - Real-time cursor movement
+    - Local Chrome/Chromium
+    - No cloud dependencies
+  </Card>
+  
+  <Card title="BROWSERBASE Mode" icon="cloud">
+    **Best for:**
+    - Production deployments
+    - Scalable automation
+    - CI/CD workflows
+    - Serverless environments
+    
+    **Characteristics:**
+    - Cloud browser instances
+    - Headless execution
+    - Managed infrastructure
+    - Enhanced security
+  </Card>
+</CardGroup>
+
+## Getting Started
+
+### 1. Sign Up for Browserbase
+
+1. Visit [Browserbase](https://browserbase.com)
+2. Create an account
+3. Get your API credentials:
+   - API Key
+   - Project ID
+
+### 2. Configure Environment Variables
+
+Add your Browserbase credentials to `.env`:
+
+```bash .env
+# Browserbase Configuration
+BROWSERBASE_API_KEY=your_browserbase_api_key_here
+BROWSERBASE_PROJECT_ID=your_browserbase_project_id_here
+
+# Model API Key (still required)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key_here
+```
+
+<Warning>
+  Both Browserbase credentials are required when using `env: "BROWSERBASE"`. Darwin will throw an error if either is missing.
+</Warning>
+
+### 3. Use Browserbase Mode
+
+<Tabs>
+  <Tab title="Programmatic">
+    ```typescript
+    import { BrowserAgent } from "darwin-sdk";
+    
+    const agent = new BrowserAgent({
+      website: "https://example.com",
+      task: "Click the sign up button",
+      env: "BROWSERBASE",  // Enable Browserbase mode
+    });
+    
+    await agent.init();
+    await agent.execute();
+    await agent.close();
+    ```
+  </Tab>
+  
+  <Tab title="Configuration File">
+    ```json darwin.config.json
+    {
+      "website": "https://example.com",
+      "task": "Navigate and extract data",
+      "model": "google/gemini-3-flash-preview",
+      "maxSteps": 20,
+      "env": "BROWSERBASE"
+    }
+    ```
+    
+    Run with:
+    ```bash
+    npx darwin run
+    ```
+  </Tab>
+  
+  <Tab title="CLI Override">
+    ```bash
+    npx darwin run --env BROWSERBASE
+    ```
+    
+    Or with full configuration:
+    ```bash
+    npx darwin run \
+      --env BROWSERBASE \
+      --website "https://example.com" \
+      --task "Your task here"
+    ```
+  </Tab>
+</Tabs>
+
+## Configuration
+
+### Basic Configuration
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your automation task",
+  env: "BROWSERBASE",
+  model: "google/gemini-3-flash-preview",
+});
+```
+
+### With Explicit Credentials
+
+You can pass credentials directly (not recommended for production):
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task",
+  env: "BROWSERBASE",
+  apiKey: process.env.BROWSERBASE_API_KEY,
+  projectId: process.env.BROWSERBASE_PROJECT_ID,
+});
+```
+
+### Full Configuration
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete multi-step workflow",
+  env: "BROWSERBASE",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 30,
+  verbose: 1,
+  systemPrompt: "Custom instructions for the agent",
+});
+```
+
+## How It Works
+
+When you use Browserbase mode:
+
+1. **Initialization**: Darwin creates a Stagehand instance configured for Browserbase
+2. **Browser Creation**: Browserbase provisions a cloud browser instance
+3. **Connection**: Stagehand connects to the remote browser via CDP (Chrome DevTools Protocol)
+4. **Execution**: Your task runs in the cloud browser
+5. **Cleanup**: Browser instance is automatically terminated after completion
+
+```typescript
+// Internal configuration (handled automatically)
+const stagehandConfig = {
+  env: "BROWSERBASE",
+  apiKey: process.env.BROWSERBASE_API_KEY,
+  projectId: process.env.BROWSERBASE_PROJECT_ID,
+  experimental: true,  // Required for hybrid mode
+};
+```
+
+## Configuration Interface
+
+```typescript
+interface BrowserAgentConfig {
+  website: string;
+  task: string;
+  env?: "LOCAL" | "BROWSERBASE";  // Default: "LOCAL"
+  apiKey?: string;                 // Browserbase API key
+  projectId?: string;              // Browserbase project ID
+  model?: string;
+  maxSteps?: number;
+  verbose?: 0 | 1 | 2;
+  systemPrompt?: string;
+}
+```
+
+## Environment Variables
+
+Darwin loads environment variables automatically from `.env` files:
+
+```bash .env
+# Required for BROWSERBASE mode
+BROWSERBASE_API_KEY=bb_live_1234567890abcdef
+BROWSERBASE_PROJECT_ID=proj_1234567890abcdef
+
+# Required for all modes (model provider)
+GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key
+# OR
+ANTHROPIC_API_KEY=your_anthropic_api_key
+# OR
+OPENAI_API_KEY=your_openai_api_key
+```
+
+<Note>
+  Place `.env` in your project root or in `packages/darwin-sdk/` directory. Darwin uses the `dotenv` package to load variables automatically.
+</Note>
+
+## Differences from Local Mode
+
+| Feature | LOCAL | BROWSERBASE |
+|---------|-------|-------------|
+| **Browser Window** | Visible (headful) | Headless |
+| **Cursor Visibility** | Yes | No |
+| **Real-time Viewing** | Yes | No |
+| **Infrastructure** | Local machine | Cloud |
+| **Setup Required** | Chrome/Chromium | API credentials |
+| **Scalability** | Limited | High |
+| **Cost** | Free | Browserbase pricing |
+| **Use Case** | Development | Production |
+
+## Use Cases
+
+### Development Workflow
+
+```typescript
+// Development: Use LOCAL mode to see what's happening
+const devAgent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Test the checkout flow",
+  env: "LOCAL",
+  verbose: 2,  // Debug logging
+});
+
+await devAgent.init();
+await devAgent.execute();
+await devAgent.close();
+```
+
+### Production Deployment
+
+```typescript
+// Production: Use BROWSERBASE for scalability
+const prodAgent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Process customer order",
+  env: "BROWSERBASE",
+  verbose: 1,
+});
+
+await prodAgent.init();
+await prodAgent.execute();
+await prodAgent.close();
+```
+
+### CI/CD Pipeline
+
+```typescript
+// CI/CD: Browserbase for automated testing
+const ciAgent = new BrowserAgent({
+  website: process.env.STAGING_URL,
+  task: "Verify critical user flows",
+  env: "BROWSERBASE",
+  maxSteps: 25,
+});
+
+await ciAgent.init();
+const { result } = await ciAgent.execute();
+await ciAgent.close();
+
+if (!result.success) {
+  throw new Error("E2E test failed");
+}
+```
+
+### Serverless Function
+
+```typescript
+// Lambda/Cloud Function with Browserbase
+export async function handler(event: any) {
+  const agent = new BrowserAgent({
+    website: event.website,
+    task: event.task,
+    env: "BROWSERBASE",  // Perfect for serverless
+  });
+  
+  await agent.init();
+  const { result } = await agent.execute();
+  await agent.close();
+  
+  return {
+    statusCode: 200,
+    body: JSON.stringify(result),
+  };
+}
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use Environment Variables">
+    Always use environment variables for credentials:
+    
+    ```typescript
+    // ✅ Good - uses environment variables
+    const agent = new BrowserAgent({
+      env: "BROWSERBASE",
+      // apiKey and projectId loaded automatically
+    });
+    
+    // ❌ Bad - hardcoded credentials
+    const agent = new BrowserAgent({
+      env: "BROWSERBASE",
+      apiKey: "bb_live_1234567890",
+      projectId: "proj_1234567890",
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="Develop Locally, Deploy to Cloud">
+    Use LOCAL mode during development, BROWSERBASE in production:
+    
+    ```typescript
+    const agent = new BrowserAgent({
+      website: "https://example.com",
+      task: "Your task",
+      env: process.env.NODE_ENV === "production" 
+        ? "BROWSERBASE" 
+        : "LOCAL",
+    });
+    ```
+  </Accordion>
+
+  <Accordion title="Handle Errors Gracefully">
+    Always close the agent, even on errors:
+    
+    ```typescript
+    const agent = new BrowserAgent({
+      website: "https://example.com",
+      task: "Your task",
+      env: "BROWSERBASE",
+    });
+    
+    try {
+      await agent.init();
+      const result = await agent.execute();
+      return result;
+    } catch (error) {
+      console.error("Agent failed:", error);
+      throw error;
+    } finally {
+      await agent.close();  // Always cleanup
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Monitor Usage and Costs">
+    Browserbase usage is metered. Monitor your usage:
+    
+    - Set appropriate `maxSteps` to limit execution time
+    - Use LOCAL mode for development and testing
+    - Check Browserbase dashboard for usage metrics
+    - Set up billing alerts
+  </Accordion>
+</AccordionGroup>
+
+## Error Handling
+
+### Missing Credentials
+
+Darwin validates Browserbase credentials:
+
+```typescript
+const agent = new BrowserAgent({
+  env: "BROWSERBASE",
+  // Missing API key or project ID
+});
+
+try {
+  await agent.init();
+} catch (error) {
+  // Error: BROWSERBASE mode requires API key and project ID.
+  // Set BROWSERBASE_API_KEY and BROWSERBASE_PROJECT_ID environment variables,
+  // or provide them in the config.
+}
+```
+
+### Connection Issues
+
+```typescript
+try {
+  await agent.init();
+  await agent.execute();
+} catch (error) {
+  if (error.message.includes('BROWSERBASE')) {
+    console.error('Browserbase connection failed');
+    console.error('Check your API credentials and network connection');
+  }
+  throw error;
+} finally {
+  await agent.close();
+}
+```
+
+## Switching Between Modes
+
+### Environment-Based Configuration
+
+```typescript
+import { BrowserAgent } from "darwin-sdk";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Your task",
+  env: process.env.BROWSER_ENV as "LOCAL" | "BROWSERBASE" || "LOCAL",
+});
+```
+
+```bash .env.development
+BROWSER_ENV=LOCAL
+```
+
+```bash .env.production
+BROWSER_ENV=BROWSERBASE
+BROWSERBASE_API_KEY=your_key
+BROWSERBASE_PROJECT_ID=your_project_id
+```
+
+### CLI-Based Switching
+
+```bash
+# Development
+npx darwin run --env LOCAL
+
+# Production
+npx darwin run --env BROWSERBASE
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Missing API Key Error">
+    **Error:** "BROWSERBASE mode requires API key and project ID"
+    
+    **Solutions:**
+    1. Check `.env` file exists and contains:
+       ```bash
+       BROWSERBASE_API_KEY=your_key
+       BROWSERBASE_PROJECT_ID=your_project_id
+       ```
+    2. Verify variable names are exact (case-sensitive)
+    3. Restart your terminal/IDE after adding variables
+    4. Check `.env` is in the correct directory
+  </Accordion>
+
+  <Accordion title="Browser Connection Failed">
+    **Symptoms:** Timeout or connection errors
+    
+    **Solutions:**
+    - Verify Browserbase API key is valid
+    - Check Browserbase service status
+    - Ensure network allows outbound connections
+    - Verify project ID is correct
+    - Check Browserbase dashboard for quota/limits
+  </Accordion>
+
+  <Accordion title="Different Behavior from LOCAL">
+    **Issue:** Task works in LOCAL but fails in BROWSERBASE
+    
+    **Possible causes:**
+    - Headless mode may render pages differently
+    - Timing differences (cloud latency)
+    - Missing browser extensions/plugins
+    
+    **Solutions:**
+    - Increase `maxSteps` for cloud execution
+    - Add explicit waits in your task
+    - Test with `verbose: 2` to see differences
+  </Accordion>
+</AccordionGroup>
+
+## API Reference
+
+### BrowserAgent Constructor
+
+```typescript
+const agent = new BrowserAgent(config: BrowserAgentConfig);
+```
+
+**Browserbase-specific config:**
+
+```typescript
+interface BrowserAgentConfig {
+  env?: "LOCAL" | "BROWSERBASE";  // Execution environment
+  apiKey?: string;                 // Browserbase API key (optional if in env)
+  projectId?: string;              // Browserbase project ID (optional if in env)
+  // ... other config options
+}
+```
+
+### Methods
+
+```typescript
+// Initialize the agent and browser
+await agent.init(): Promise<void>
+
+// Execute the task
+await agent.execute(): Promise<{
+  thoughts: ThoughtEntry[];
+  result: any;
+  steps: number;
+}>
+
+// Close browser and cleanup
+await agent.close(): Promise<void>
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Supported Models" icon="microchip" href="/integrations/models">
+    Choose the best AI model for your Browserbase workflows
+  </Card>
+  <Card title="MCP Integrations" icon="plug" href="/integrations/mcp">
+    Add external tools and data sources to cloud agents
+  </Card>
+</CardGroup>

@@ -1,0 +1,123 @@
+---
+title: "HTTP API Overview"
+description: "Darwin's HTTP API server for browser automation and evolution"
+---
+
+## Overview
+
+Darwin provides a RESTful HTTP API server for running browser agents, managing sessions, and performing automated code evolution. The API enables you to programmatically control browser automation tasks and track their execution.
+
+## Starting the Server
+
+Start the Darwin API server using the SDK:
+
+```typescript
+import { startDarwin } from "@darwin/sdk";
+
+startDarwin();
+```
+
+The server will start on port `3002` by default.
+
+```bash
+✓ Darwin Core API listening on port 3002
+  Dashboard should be running on http://localhost:3001
+```
+
+## Base URL
+
+All API endpoints are prefixed with `/api`:
+
+```
+http://localhost:3002/api
+```
+
+## Authentication
+
+The Darwin API currently does not require authentication for local development. API keys and project IDs can be passed as parameters in request bodies for specific operations.
+
+## Configuration
+
+Many endpoints accept configuration parameters that override the default `darwin.config.json` file:
+
+<ParamField path="website" type="string">
+  Target website URL to navigate to
+</ParamField>
+
+<ParamField path="task" type="string">
+  Task description for the browser agent to execute
+</ParamField>
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  AI model to use for agent reasoning
+</ParamField>
+
+<ParamField path="maxSteps" type="number" default={20}>
+  Maximum number of steps the agent can take
+</ParamField>
+
+<ParamField path="env" type="string" default="LOCAL">
+  Browser environment. Options: `LOCAL`, `BROWSERBASE`
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  API key for external services (e.g., Browserbase)
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  Project ID for external services
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt for the AI agent
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Format for agent thinking output
+</ParamField>
+
+## Available Endpoints
+
+### Core Endpoints
+
+- [GET /api/status](/api/http/status) - Check API server status
+- [POST /api/run](/api/http/run) - Start an asynchronous browser agent task
+- [POST /api/run-sync](/api/http/run) - Run a synchronous browser agent task
+
+### Session Management
+
+- [GET /api/session/:sessionId](/api/http/sessions) - Get session details
+- [GET /api/sessions](/api/http/sessions) - List all sessions
+- [GET /api/stream/:sessionId](/api/http/sessions) - Stream session logs (SSE)
+
+### Evolution Pipeline
+
+- [POST /api/evolve](/api/http/run) - Run full evolution pipeline
+
+### Metrics
+
+- [GET /api/metrics](/api/http/sessions) - Get aggregated metrics
+
+## Response Format
+
+All API responses use JSON format. Successful responses typically include:
+
+```json
+{
+  "sessionId": "session-1234567890-abc123",
+  "status": "started",
+  "message": "Browser agent task started"
+}
+```
+
+Error responses include an `error` field:
+
+```json
+{
+  "error": "Both 'website' and 'task' are required"
+}
+```
+
+## CORS
+
+The API server has CORS enabled for all origins, allowing cross-origin requests from web applications.

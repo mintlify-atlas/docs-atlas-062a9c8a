@@ -1,0 +1,241 @@
+---
+title: 'BrowserAgent'
+description: 'Core browser automation agent for executing tasks'
+---
+
+## Overview
+
+The `BrowserAgent` class is the primary interface for automating browser tasks using Darwin SDK. It manages browser initialization, task execution with real-time thinking streams, and cleanup.
+
+## Constructor
+
+Creates a new BrowserAgent instance with the specified configuration.
+
+```typescript
+const agent = new BrowserAgent(config: BrowserAgentConfig)
+```
+
+<ParamField path="config" type="BrowserAgentConfig" required>
+  Configuration object for the browser agent
+  
+  <Expandable title="BrowserAgentConfig properties">
+    <ParamField path="website" type="string" required>
+      The URL of the website to navigate to
+    </ParamField>
+    
+    <ParamField path="task" type="string" required>
+      The task description for the agent to execute
+    </ParamField>
+    
+    <ParamField path="taskName" type="string">
+      Task name/title for analytics (separate from task description)
+    </ParamField>
+    
+    <ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+      The AI model to use for task execution
+    </ParamField>
+    
+    <ParamField path="maxSteps" type="number" default="20">
+      Maximum number of steps the agent can take
+    </ParamField>
+    
+    <ParamField path="env" type="'LOCAL' | 'BROWSERBASE'" default="LOCAL">
+      Environment mode - LOCAL for local browser or BROWSERBASE for remote
+    </ParamField>
+    
+    <ParamField path="apiKey" type="string">
+      BrowserBase API key (required if env is BROWSERBASE)
+    </ParamField>
+    
+    <ParamField path="projectId" type="string">
+      BrowserBase project ID (required if env is BROWSERBASE)
+    </ParamField>
+    
+    <ParamField path="verbose" type="0 | 1 | 2" default="1">
+      Verbosity level: 0 (silent), 1 (info), 2 (debug)
+    </ParamField>
+    
+    <ParamField path="systemPrompt" type="string">
+      Custom system prompt to override the default thinking instructions
+    </ParamField>
+    
+    <ParamField path="thinkingFormat" type="string">
+      Custom thinking format instructions
+    </ParamField>
+    
+    <ParamField path="onEvent" type="(type: 'think' | 'action' | 'status' | 'error', data: any) => void">
+      Callback function for real-time event streaming during execution
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Example
+
+```typescript
+import { BrowserAgent } from '@darwin/sdk';
+
+const agent = new BrowserAgent({
+  website: 'https://example.com',
+  task: 'Click the sign up button and fill out the registration form',
+  model: 'google/gemini-3-flash-preview',
+  maxSteps: 20,
+  env: 'LOCAL',
+  verbose: 1,
+  onEvent: (type, data) => {
+    console.log(`Event [${type}]:`, data);
+  }
+});
+```
+
+## Methods
+
+### init()
+
+Initializes the Stagehand browser instance and prepares for task execution.
+
+```typescript
+await agent.init(): Promise<void>
+```
+
+<ResponseField name="return" type="Promise<void>">
+  Resolves when the browser is initialized and ready
+</ResponseField>
+
+**Throws:**
+- Error if BROWSERBASE mode is used without API key and project ID
+
+### Example
+
+```typescript
+try {
+  await agent.init();
+  console.log('Browser initialized successfully');
+} catch (error) {
+  console.error('Initialization failed:', error);
+}
+```
+
+---
+
+### execute()
+
+Executes the configured task with real-time streaming of agent thoughts and actions.
+
+```typescript
+await agent.execute(): Promise<ExecutionResult>
+```
+
+<ResponseField name="return" type="ExecutionResult">
+  Object containing execution results
+  
+  <Expandable title="ExecutionResult properties">
+    <ResponseField name="thoughts" type="ThoughtEntry[]">
+      Array of thought entries captured during execution
+      
+      <Expandable title="ThoughtEntry properties">
+        <ResponseField name="step" type="number">
+          Step number when the thought occurred
+        </ResponseField>
+        
+        <ResponseField name="text" type="string">
+          The thought text content
+        </ResponseField>
+        
+        <ResponseField name="timestamp" type="string">
+          ISO timestamp of when the thought was captured
+        </ResponseField>
+        
+        <ResponseField name="source" type="'stream' | 'step_finish' | 'tool_result' | 'final_reasoning'">
+          Source of the thought entry
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    
+    <ResponseField name="result" type="any">
+      The final result object from Stagehand, containing success status and message
+    </ResponseField>
+    
+    <ResponseField name="steps" type="number">
+      Total number of steps executed
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Throws:**
+- Error if `init()` was not called before `execute()`
+
+### Example
+
+```typescript
+const { thoughts, result, steps } = await agent.execute();
+
+console.log(`Completed in ${steps} steps`);
+console.log('Agent thoughts:', thoughts);
+console.log('Result:', result.message);
+```
+
+---
+
+### close()
+
+Closes the browser, sends session analytics, and performs cleanup.
+
+```typescript
+await agent.close(): Promise<void>
+```
+
+<ResponseField name="return" type="Promise<void>">
+  Resolves when the browser is closed and cleanup is complete
+</ResponseField>
+
+### Example
+
+```typescript
+try {
+  await agent.close();
+  console.log('Browser closed successfully');
+} catch (error) {
+  console.error('Error during cleanup:', error);
+}
+```
+
+## Complete Example
+
+```typescript
+import { BrowserAgent } from '@darwin/sdk';
+
+async function runTask() {
+  const agent = new BrowserAgent({
+    website: 'https://example.com',
+    task: 'Find and click the pricing page link',
+    verbose: 1,
+    onEvent: (type, data) => {
+      if (type === 'think') {
+        console.log('Agent thinking:', data);
+      } else if (type === 'action') {
+        console.log('Agent action:', data.toolName);
+      }
+    }
+  });
+
+  try {
+    await agent.init();
+    const { thoughts, result, steps } = await agent.execute();
+    
+    console.log(`Task completed in ${steps} steps`);
+    console.log('Success:', result.success);
+    console.log('Message:', result.message);
+    
+    // Process thoughts
+    thoughts.forEach(thought => {
+      console.log(`[Step ${thought.step}] ${thought.text}`);
+    });
+  } catch (error) {
+    console.error('Task execution failed:', error);
+  } finally {
+    await agent.close();
+  }
+}
+
+runTask();
+```

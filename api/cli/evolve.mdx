@@ -1,0 +1,225 @@
+---
+title: "darwin evolve"
+description: "Run the full evolution pipeline: agent → analyze → update code"
+---
+
+## Overview
+
+The `darwin evolve` command runs the complete Darwin evolution pipeline. It executes the browser agent, collects analytics events, analyzes the data with Gemini, and automatically updates your application code based on the findings.
+
+## Syntax
+
+```bash
+darwin evolve [options]
+```
+
+## Options
+
+<ParamField path="-c, --config" type="string" default="darwin.config.json">
+  Path to the configuration file to load
+</ParamField>
+
+<ParamField path="-w, --website" type="string">
+  Override the website URL from the config file
+</ParamField>
+
+<ParamField path="-t, --task" type="string">
+  Override the task description from the config file
+</ParamField>
+
+<ParamField path="-m, --model" type="string">
+  Override the model from the config file
+</ParamField>
+
+<ParamField path="-s, --steps" type="number">
+  Override the maximum number of steps from the config file
+</ParamField>
+
+<ParamField path="--env" type="string" default="LOCAL">
+  Environment to run in: `LOCAL` or `BROWSERBASE`
+</ParamField>
+
+<ParamField path="--target" type="string" default="../demo-app">
+  Target application path for Gemini to analyze and modify
+</ParamField>
+
+## Examples
+
+### Run evolution with defaults
+
+Execute the full pipeline using default settings:
+
+```bash
+darwin evolve
+```
+
+**Output:**
+```
+🧬 Darwin Evolution Pipeline
+
+  Website: https://example.com
+  Task: Test the checkout flow
+  Target: /path/to/demo-app
+
+Clearing previous events...
+✓ Events cleared
+
+Step 1: Running browser agent...
+✓ Agent completed with 15 thoughts
+
+Step 2: Loading analytics events...
+✓ Loaded 23 events
+
+Step 3: Analyzing data with Gemini...
+✓ Analysis complete: 2 issues found
+  Summary: Checkout flow has usability issues with payment form
+
+  Issues found:
+    1. [high] Payment Form: Form validation errors are not clearly visible
+    2. [medium] Navigation: Back button on checkout page is confusing
+
+Step 4: Evolving codebase with Gemini...
+
+✓ Evolution complete!
+
+Gemini output:
+Updated components/PaymentForm.tsx to improve error visibility
+Updated components/CheckoutNav.tsx to clarify back button label
+```
+
+### Evolve with custom target
+
+Analyze and update a different application:
+
+```bash
+darwin evolve --target ../my-app
+```
+
+### Override task and website
+
+Run evolution with custom parameters:
+
+```bash
+darwin evolve \
+  --website "https://staging.example.com" \
+  --task "Complete user onboarding flow" \
+  --target ./my-app
+```
+
+### Use custom config and BrowserBase
+
+```bash
+darwin evolve \
+  --config production.config.json \
+  --env BROWSERBASE \
+  --target ./production-app
+```
+
+### Limit steps for faster iteration
+
+```bash
+darwin evolve --steps 10 --target ./app
+```
+
+## Pipeline Steps
+
+The evolution pipeline consists of four sequential steps:
+
+### Step 1: Run Browser Agent
+
+- Initializes the browser agent with your configuration
+- Executes the specified task on the target website
+- Captures thoughts and observations during execution
+- Closes the browser when complete
+
+### Step 2: Load Analytics Events
+
+- Clears previous events from `events.json` in the target app
+- Loads new analytics events captured during agent execution
+- Parses the events into a structured format
+- Reports the number of events collected
+
+### Step 3: Analyze with Gemini
+
+- Sends analytics events and agent thoughts to Gemini
+- Identifies usability issues and problems
+- Categorizes issues by severity (high, medium, low)
+- Generates hypotheses about root causes
+- Produces a summary of findings
+
+### Step 4: Evolve Codebase
+
+- Uses Gemini to automatically update application code
+- Targets the path specified by `--target`
+- Applies fixes based on the analysis
+- Reports which files were modified
+
+## Behavior
+
+- Loads configuration from the specified config file (default: `darwin.config.json`)
+- Command-line options override config file values
+- Requires `website` and `task` to be set (either in config or via flags)
+- Clears `events.json` in the target app before starting
+- Runs all four pipeline steps sequentially
+- Exits with code 0 on success, 1 on error
+- Automatically closes the browser when complete
+
+## Target App Requirements
+
+The target application (specified by `--target`) should:
+
+- Have an `events.json` file where analytics events are written
+- Be instrumented to capture user interaction events
+- Be accessible for file modifications by Gemini
+- Have a structure that Gemini can understand and modify
+
+## Error Handling
+
+If the config file is not found:
+
+```
+Error: Config file darwin.config.json not found
+
+Run 'darwin init' to create a configuration file.
+```
+
+If required fields are missing:
+
+```
+Error: Website is required. Set it in config or use --website
+```
+
+```
+Error: Task is required. Set it in config or use --task
+```
+
+## Debug Mode
+
+Enable debug mode to see full stack traces on errors:
+
+```bash
+DEBUG=1 darwin evolve
+```
+
+## Output
+
+The command outputs detailed information about each pipeline step:
+
+1. **Configuration Summary**: Website, task, and target path
+2. **Events Cleared**: Confirmation that previous events were removed
+3. **Agent Results**: Number of thoughts captured
+4. **Analytics Events**: Number of events loaded
+5. **Analysis Results**: Summary and list of identified issues
+6. **Evolution Results**: Files modified by Gemini
+
+Each issue includes:
+- Severity level (high, medium, low)
+- Affected area (component, page, or feature)
+- Hypothesis about the problem
+
+## Use Cases
+
+- **Automated UX Testing**: Run agents to test user flows and automatically fix issues
+- **Continuous Improvement**: Regularly evolve your app based on simulated user behavior
+- **Regression Detection**: Catch UX regressions by running evolution on each deployment
+- **A/B Testing**: Compare evolution results across different versions

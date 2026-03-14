@@ -1,0 +1,319 @@
+---
+title: 'Analyst'
+description: 'Analyze user behavior and evolve applications based on analytics'
+---
+
+## Overview
+
+The `Analyst` class analyzes product analytics and user thought patterns to identify UX issues and automatically evolve applications by making targeted code improvements.
+
+## Constructor
+
+Creates a new Analyst instance targeting a specific application path.
+
+```typescript
+const analyst = new Analyst(targetAppPath?: string)
+```
+
+<ParamField path="targetAppPath" type="string">
+  Path to the target application directory. Defaults to `../../demo-app` relative to the SDK location.
+</ParamField>
+
+**Environment Variables Required:**
+- `GEMINI_API_KEY` or `GOOGLE_API_KEY` - Required for AI-powered analysis
+
+**Throws:**
+- Error if neither `GEMINI_API_KEY` nor `GOOGLE_API_KEY` is set
+
+### Example
+
+```typescript
+import { Analyst } from '@darwin/sdk';
+
+const analyst = new Analyst('/path/to/my-app');
+```
+
+## Methods
+
+### analyze()
+
+Analyzes product analytics and user thoughts to identify UX problems and generate actionable recommendations.
+
+```typescript
+await analyst.analyze(
+  analytics: AnalyticsSnapshot,
+  logic: ThoughtEntry[]
+): Promise<AnalysisResult>
+```
+
+<ParamField path="analytics" type="AnalyticsSnapshot" required>
+  Snapshot of product analytics events
+  
+  <Expandable title="AnalyticsSnapshot properties">
+    <ParamField path="events" type="AnalyticsEvent[]">
+      Array of analytics events (can contain any properties)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="logic" type="ThoughtEntry[]" required>
+  Array of user thought entries from BrowserAgent execution
+  
+  <Expandable title="ThoughtEntry properties">
+    <ParamField path="step" type="number">
+      Step number when the thought occurred
+    </ParamField>
+    
+    <ParamField path="text" type="string">
+      The thought text content
+    </ParamField>
+    
+    <ParamField path="timestamp" type="string">
+      ISO timestamp of when the thought was captured
+    </ParamField>
+    
+    <ParamField path="source" type="'stream' | 'step_finish' | 'tool_result' | 'final_reasoning'">
+      Source of the thought entry
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="return" type="AnalysisResult">
+  Analysis results with identified problems and recommendations
+  
+  <Expandable title="AnalysisResult properties">
+    <ResponseField name="summary" type="string">
+      Overall summary of the analysis
+    </ResponseField>
+    
+    <ResponseField name="mainProblems" type="ProductIssue[]">
+      Array of identified product issues
+      
+      <Expandable title="ProductIssue properties">
+        <ResponseField name="id" type="string">
+          Unique identifier for the issue
+        </ResponseField>
+        
+        <ResponseField name="severity" type="'low' | 'medium' | 'high' | 'critical'">
+          Severity level of the issue
+        </ResponseField>
+        
+        <ResponseField name="evidence" type="string[]">
+          Array of evidence points supporting the issue
+        </ResponseField>
+        
+        <ResponseField name="hypothesis" type="string">
+          Hypothesis about why the issue exists
+        </ResponseField>
+        
+        <ResponseField name="recommendedAction" type="string">
+          Recommended action to address the issue
+        </ResponseField>
+        
+        <ResponseField name="affectedArea" type="string">
+          Area of the application affected by the issue
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    
+    <ResponseField name="confidence" type="number">
+      Confidence score for the analysis (0-1)
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```typescript
+import { Analyst } from '@darwin/sdk';
+
+const analyst = new Analyst('./my-app');
+
+const analyticsSnapshot = {
+  events: [
+    { event: 'button_click', component: 'signup', timestamp: 1234567890 },
+    { event: 'page_view', path: '/pricing', timestamp: 1234567891 }
+  ]
+};
+
+const thoughts = [
+  {
+    step: 1,
+    text: 'Looking for the signup button but cannot find it',
+    timestamp: '2024-01-01T00:00:00Z',
+    source: 'stream' as const
+  }
+];
+
+const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+
+console.log('Analysis summary:', analysis.summary);
+console.log('Problems found:', analysis.mainProblems.length);
+console.log('Confidence:', analysis.confidence);
+
+analysis.mainProblems.forEach(problem => {
+  console.log(`Issue: ${problem.id}`);
+  console.log(`Severity: ${problem.severity}`);
+  console.log(`Hypothesis: ${problem.hypothesis}`);
+  console.log(`Recommended action: ${problem.recommendedAction}`);
+});
+```
+
+---
+
+### evolve()
+
+Autonomously evolves the application by making code changes to address the highest-priority issue identified in the analysis.
+
+```typescript
+await analyst.evolve(
+  analysis: AnalysisResult,
+  onStream?: (data: string, type: 'stdout' | 'stderr') => void
+): Promise<EvolutionResult>
+```
+
+<ParamField path="analysis" type="AnalysisResult" required>
+  The analysis result containing identified issues
+</ParamField>
+
+<ParamField path="onStream" type="(data: string, type: 'stdout' | 'stderr') => void">
+  Optional callback for streaming output during code evolution
+  
+  <Expandable title="Callback parameters">
+    <ParamField path="data" type="string">
+      The output data
+    </ParamField>
+    
+    <ParamField path="type" type="'stdout' | 'stderr'">
+      Type of output stream
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="return" type="EvolutionResult">
+  Results of the evolution process
+  
+  <Expandable title="EvolutionResult properties">
+    <ResponseField name="stdout" type="string">
+      Standard output from the evolution process
+    </ResponseField>
+    
+    <ResponseField name="stderr" type="string">
+      Standard error from the evolution process
+    </ResponseField>
+    
+    <ResponseField name="changes" type="Change[]">
+      Array of changes made to the codebase
+      
+      <Expandable title="Change properties">
+        <ResponseField name="id" type="string">
+          Unique identifier for the change
+        </ResponseField>
+        
+        <ResponseField name="component" type="string">
+          Name of the component or feature changed
+        </ResponseField>
+        
+        <ResponseField name="description" type="string">
+          Brief description of what was changed
+        </ResponseField>
+        
+        <ResponseField name="type" type="'added' | 'modified' | 'removed'">
+          Type of change made
+        </ResponseField>
+        
+        <ResponseField name="file" type="string">
+          Path to the file that was changed
+        </ResponseField>
+        
+        <ResponseField name="explanation" type="string">
+          Detailed explanation of how this change addresses the analytics data
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Note:** The `evolve()` method only addresses the highest-priority issue (first in the `mainProblems` array) to ensure focused, minimal changes.
+
+### Example
+
+```typescript
+import { Analyst } from '@darwin/sdk';
+
+const analyst = new Analyst('./my-app');
+
+// First, analyze the data
+const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+
+// Then evolve the application
+const result = await analyst.evolve(analysis, (data, type) => {
+  if (type === 'stdout') {
+    console.log('Output:', data);
+  } else {
+    console.error('Error:', data);
+  }
+});
+
+console.log('Evolution complete!');
+console.log('Changes made:', result.changes.length);
+
+result.changes.forEach(change => {
+  console.log(`[${change.type}] ${change.file}`);
+  console.log(`Component: ${change.component}`);
+  console.log(`Description: ${change.description}`);
+  console.log(`Explanation: ${change.explanation}`);
+});
+```
+
+## Complete Example
+
+```typescript
+import { BrowserAgent, Analyst } from '@darwin/sdk';
+
+async function analyzeAndEvolve() {
+  // Step 1: Run browser agent to collect thoughts
+  const agent = new BrowserAgent({
+    website: 'https://myapp.com',
+    task: 'Try to sign up for an account',
+    verbose: 1
+  });
+
+  await agent.init();
+  const { thoughts } = await agent.execute();
+  await agent.close();
+
+  // Step 2: Fetch analytics data (implementation depends on your analytics system)
+  const analyticsSnapshot = await fetchAnalytics();
+
+  // Step 3: Analyze the data
+  const analyst = new Analyst('./my-app');
+  const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+
+  console.log('Analysis complete!');
+  console.log(`Found ${analysis.mainProblems.length} issues`);
+  console.log(`Confidence: ${(analysis.confidence * 100).toFixed(0)}%`);
+
+  // Step 4: Evolve the application
+  if (analysis.mainProblems.length > 0) {
+    console.log('\nEvolving application to address top issue...');
+    const result = await analyst.evolve(analysis);
+    
+    console.log('\nChanges made:');
+    result.changes.forEach(change => {
+      console.log(`  - ${change.description} (${change.file})`);
+    });
+  }
+}
+
+async function fetchAnalytics() {
+  // Your analytics fetching logic here
+  return {
+    events: [
+      // Your analytics events
+    ]
+  };
+}
+
+analyzeAndEvolve();
+```

@@ -1,0 +1,64 @@
+---
+title: "GET /api/status"
+description: "Check the health and status of the Darwin API server"
+---
+
+## Endpoint
+
+```
+GET /api/status
+```
+
+Checks if the Darwin API server is running and ready to accept requests.
+
+## Request
+
+No parameters required.
+
+### Example Request
+
+```bash
+curl http://localhost:3002/api/status
+```
+
+## Response
+
+Returns a JSON object indicating the server status.
+
+<ResponseField name="status" type="string">
+  Current status of the API server. Returns `"ready"` when operational.
+</ResponseField>
+
+<ResponseField name="service" type="string">
+  Service name identifier. Returns `"Darwin Browser Agent API"`.
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "status": "ready",
+  "service": "Darwin Browser Agent API"
+}
+```
+
+## Status Codes
+
+- `200 OK` - Server is running and ready
+
+## Use Cases
+
+- Health checks for monitoring systems
+- Verifying the API server is running before making other requests
+- Load balancer health endpoints
+- Service discovery
+
+## Implementation
+
+From `packages/darwin-sdk/core/main.ts:19-21`:
+
+```typescript
+app.get("/api/status", (req, res) => {
+  res.json({ status: "ready", service: "Darwin Browser Agent API" });
+});
+```

@@ -1,0 +1,130 @@
+---
+title: "Introduction"
+description: "Darwin is an AI-powered browser automation framework that evolves itself"
+---
+
+<img
+  className="block dark:hidden"
+  src="https://raw.githubusercontent.com/petersenmatthew/darwin/main/packages/demo-app/public/darwin-hero-light.png"
+  alt="Darwin Hero Light"
+  style={{ borderRadius: '0.5rem' }}
+/>
+<img
+  className="hidden dark:block"
+  src="https://raw.githubusercontent.com/petersenmatthew/darwin/main/packages/demo-app/public/darwin-hero-dark.png"
+  alt="Darwin Hero Dark"
+  style={{ borderRadius: '0.5rem' }}
+/>
+
+## What is Darwin?
+
+Darwin is a browser automation framework built on Stagehand V3 that combines AI-powered agents with self-evolving capabilities. It provides human-like web navigation with visible cursor movement, continuous reasoning logging, and the unique ability to analyze user interactions and automatically improve your codebase.
+
+<CardGroup cols={2}>
+  <Card title="AI-Powered Automation" icon="brain">
+    Leverage advanced language models to navigate websites with human-like intelligence and reasoning
+  </Card>
+  <Card title="Self-Evolving Codebase" icon="dna">
+    Automatically analyze user interactions and evolve your application based on real usage patterns
+  </Card>
+  <Card title="Hybrid Mode" icon="wand-magic-sparkles">
+    Combine DOM and coordinate-based actions for more reliable and flexible automation
+  </Card>
+  <Card title="Multiple Interfaces" icon="grid">
+    Use the CLI, SDK, HTTP API, or visual dashboard - whatever fits your workflow
+  </Card>
+</CardGroup>
+
+## Key Features
+
+<AccordionGroup>
+  <Accordion title="Hybrid Mode Automation" icon="wand-magic-sparkles">
+    Darwin uses Stagehand V3's hybrid mode, combining DOM-based actions with coordinate-based interactions. This approach provides more reliable automation that adapts to different website structures.
+  </Accordion>
+  
+  <Accordion title="Human-Like Behavior" icon="user">
+    Watch the browser in headful mode with visible cursor movements, natural scrolling, and human-like delays. Darwin doesn't just automate - it mimics how real users interact with websites.
+  </Accordion>
+  
+  <Accordion title="Continuous Reasoning Logs" icon="brain-circuit">
+    Track every step, tool call, and reasoning decision in real-time. Darwin provides transparency into the AI's decision-making process as it navigates your website.
+  </Accordion>
+  
+  <Accordion title="Evolution Pipeline" icon="chart-line">
+    Run the `darwin evolve` command to execute the full evolution pipeline: browser agent → analytics analysis → AI-driven code improvements. Darwin learns from real usage and automatically enhances your application.
+  </Accordion>
+  
+  <Accordion title="Visual Dashboard" icon="dashboard">
+    Manage automation tasks through a modern Next.js dashboard. Monitor sessions, view analytics, and control browser agents without touching the command line.
+  </Accordion>
+  
+  <Accordion title="MCP Integration" icon="plug">
+    Extend Darwin with Model Context Protocol (MCP) integrations to add custom capabilities and tools to your automation workflows.
+  </Accordion>
+</AccordionGroup>
+
+## How It Works
+
+Darwin operates through a three-layer architecture:
+
+1. **Browser Agent Layer** - The core automation engine powered by Stagehand V3, handling browser interactions with AI-guided decision making
+2. **Analytics Layer** - Tracks user interactions, events, and thought processes during automation sessions
+3. **Evolution Layer** - Analyzes collected data and uses AI to suggest or automatically implement code improvements
+
+<Note>
+  Darwin requires Node.js 20+ and API keys for AI models (Google, Anthropic, or OpenAI). See the [Installation](/installation) guide for setup instructions.
+</Note>
+
+## Quick Example
+
+Here's how simple it is to create an AI-powered browser automation:
+
+```typescript
+import { BrowserAgent } from 'darwin-ui/core';
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the sign up button and fill out the registration form",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 20
+});
+
+await agent.init();
+const { thoughts } = await agent.execute();
+await agent.close();
+```
+
+Or use the CLI:
+
+```bash
+darwin init
+darwin run --website "https://example.com" --task "Navigate to pricing page"
+```
+
+## Get Started
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Darwin and set up your environment
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first automation in minutes
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts/architecture">
+    Understand Darwin's architecture
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/browser-agent">
+    Explore the complete API
+  </Card>
+</CardGroup>
+
+## Why Darwin?
+
+Traditional browser automation tools require brittle selectors and extensive maintenance. Darwin takes a different approach:
+
+- **AI-First**: Let language models handle the complexity of web navigation
+- **Self-Healing**: Adapts to UI changes without manual selector updates
+- **Observability**: See exactly what the AI is thinking and doing
+- **Evolution**: Your automation gets smarter over time, learning from actual usage
+
+Whether you're testing web applications, scraping data, or building AI agents that interact with websites, Darwin provides the tools you need to automate intelligently.

@@ -1,0 +1,542 @@
+---
+title: Programmatic Usage
+description: Use Darwin's BrowserAgent class in your TypeScript and JavaScript applications
+---
+
+Darwin can be used programmatically in your TypeScript or JavaScript applications. This guide shows you how to integrate the BrowserAgent class into your code.
+
+## Installation
+
+Install Darwin as a dependency:
+
+```bash
+npm install darwin-ui
+```
+
+Or if you're working in the monorepo:
+
+```bash
+cd packages/darwin-sdk
+npm install
+npm run build
+```
+
+## Basic Usage
+
+Here's a simple example of using the BrowserAgent:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the sign up button and fill out the registration form",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 20,
+  env: "LOCAL",
+});
+
+await agent.init();
+const { thoughts, result, steps } = await agent.execute();
+await agent.close();
+
+console.log(`Task completed in ${steps} steps`);
+console.log(`Thoughts captured: ${thoughts.length}`);
+```
+
+## BrowserAgent Class
+
+The `BrowserAgent` class is the main interface for programmatic browser automation.
+
+### Constructor
+
+```typescript
+const agent = new BrowserAgent(config: BrowserAgentConfig)
+```
+
+#### BrowserAgentConfig
+
+<ParamField path="website" type="string" required>
+  The URL of the website to automate
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  The task description for the agent to perform
+</ParamField>
+
+<ParamField path="taskName" type="string">
+  Task name/title for analytics (separate from task description)
+</ParamField>
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  The AI model to use. Supported models:
+  - `google/gemini-3-flash-preview` (recommended)
+  - `anthropic/claude-sonnet-4-5-20250929`
+  - `anthropic/claude-haiku-4-5-20251001`
+  - Any OpenRouter-compatible model
+</ParamField>
+
+<ParamField path="maxSteps" type="number" default={20}>
+  Maximum number of steps the agent can take
+</ParamField>
+
+<ParamField path="env" type="'LOCAL' | 'BROWSERBASE'" default="LOCAL">
+  Execution environment:
+  - `LOCAL`: Run browser locally (headful mode with visible cursor)
+  - `BROWSERBASE`: Run in Browserbase cloud
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  Browserbase API key (required if `env` is `BROWSERBASE`)
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  Browserbase project ID (required if `env` is `BROWSERBASE`)
+</ParamField>
+
+<ParamField path="verbose" type="0 | 1 | 2" default={1}>
+  Logging verbosity:
+  - `0`: Silent (errors only)
+  - `1`: Info (default)
+  - `2`: Debug (detailed logs)
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt to override the default agent behavior
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Custom instructions for the thinking format
+</ParamField>
+
+<ParamField path="onEvent" type="function">
+  Event callback function:
+  ```typescript
+  (type: "think" | "action" | "status" | "error", data: any) => void
+  ```
+</ParamField>
+
+### Methods
+
+#### init()
+
+Initialize the browser agent. Must be called before `execute()`.
+
+```typescript
+await agent.init();
+```
+
+<Note>
+This method initializes the Stagehand browser instance and validates configuration.
+</Note>
+
+#### execute()
+
+Execute the configured task and return results.
+
+```typescript
+const { thoughts, result, steps } = await agent.execute();
+```
+
+**Returns:**
+
+<ResponseField name="thoughts" type="ThoughtEntry[]">
+  Array of thinking steps captured during execution
+</ResponseField>
+
+<ResponseField name="result" type="object">
+  Execution result from Stagehand
+  <Expandable title="properties">
+    <ResponseField name="success" type="boolean">
+      Whether the task completed successfully
+    </ResponseField>
+    <ResponseField name="message" type="string">
+      Final message from the agent
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="steps" type="number">
+  Number of steps taken during execution
+</ResponseField>
+
+#### close()
+
+Close the browser and cleanup resources. Always call this when done.
+
+```typescript
+await agent.close();
+```
+
+<Warning>
+Failing to call `close()` will leave browser processes running.
+</Warning>
+
+## Complete Examples
+
+### Basic Task Automation
+
+<CodeGroup>
+```typescript TypeScript
+import { BrowserAgent } from "darwin-ui";
+
+async function automateTask() {
+  const agent = new BrowserAgent({
+    website: "https://github.com",
+    task: "Find the pricing page and summarize the plans",
+    maxSteps: 15,
+  });
+
+  try {
+    await agent.init();
+    const { thoughts, result, steps } = await agent.execute();
+    
+    console.log(`Completed in ${steps} steps`);
+    console.log(`Success: ${result.success}`);
+    console.log(`Message: ${result.message}`);
+    
+    // Print all thoughts
+    thoughts.forEach((thought, i) => {
+      console.log(`${i + 1}. ${thought.text}`);
+    });
+  } finally {
+    await agent.close();
+  }
+}
+
+automateTask();
+```
+
+```javascript JavaScript
+const { BrowserAgent } = require("darwin-ui");
+
+async function automateTask() {
+  const agent = new BrowserAgent({
+    website: "https://github.com",
+    task: "Find the pricing page and summarize the plans",
+    maxSteps: 15,
+  });
+
+  try {
+    await agent.init();
+    const { thoughts, result, steps } = await agent.execute();
+    
+    console.log(`Completed in ${steps} steps`);
+    console.log(`Success: ${result.success}`);
+    console.log(`Message: ${result.message}`);
+    
+    // Print all thoughts
+    thoughts.forEach((thought, i) => {
+      console.log(`${i + 1}. ${thought.text}`);
+    });
+  } finally {
+    await agent.close();
+  }
+}
+
+automateTask();
+```
+</CodeGroup>
+
+### With Event Callbacks
+
+Track agent progress in real-time:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete the checkout process",
+  onEvent: (type, data) => {
+    switch (type) {
+      case "think":
+        console.log(`💭 ${data.thought || JSON.stringify(data)}`);
+        break;
+      case "action":
+        console.log(`🔧 Action: ${data.toolName}`);
+        break;
+      case "status":
+        console.log(`📊 Status: ${data.status}`);
+        break;
+      case "error":
+        console.error(`❌ Error: ${data.message}`);
+        break;
+    }
+  },
+});
+
+await agent.init();
+await agent.execute();
+await agent.close();
+```
+
+### Using Browserbase
+
+Run agents in the cloud with Browserbase:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Scrape product information",
+  env: "BROWSERBASE",
+  apiKey: process.env.BROWSERBASE_API_KEY,
+  projectId: process.env.BROWSERBASE_PROJECT_ID,
+});
+
+await agent.init();
+const { thoughts, result } = await agent.execute();
+await agent.close();
+```
+
+<Note>
+Make sure to set `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID` environment variables.
+</Note>
+
+### Custom System Prompt
+
+Override the default agent behavior:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const customPrompt = `
+You are a specialized e-commerce automation agent.
+
+Before taking any action:
+1. Analyze the current page carefully
+2. Verify element visibility and accessibility
+3. Explain your reasoning
+
+Focus on:
+- Product details and pricing
+- Add to cart functionality
+- Checkout flow optimization
+`;
+
+const agent = new BrowserAgent({
+  website: "https://shop.example.com",
+  task: "Add product to cart and proceed to checkout",
+  systemPrompt: customPrompt,
+  verbose: 2, // Debug logging
+});
+
+await agent.init();
+await agent.execute();
+await agent.close();
+```
+
+### Parallel Task Execution
+
+Run multiple agents concurrently:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+async function runAgent(website: string, task: string) {
+  const agent = new BrowserAgent({ website, task });
+  try {
+    await agent.init();
+    const result = await agent.execute();
+    return result;
+  } finally {
+    await agent.close();
+  }
+}
+
+// Run multiple tasks in parallel
+const results = await Promise.all([
+  runAgent("https://site1.com", "Find contact info"),
+  runAgent("https://site2.com", "Get pricing details"),
+  runAgent("https://site3.com", "Download documentation"),
+]);
+
+console.log(`Completed ${results.length} tasks`);
+```
+
+## ThoughtEntry Interface
+
+Thoughts captured during execution:
+
+```typescript
+interface ThoughtEntry {
+  step: number;              // Step number when thought occurred
+  text: string;              // The thought text
+  timestamp: string;         // ISO 8601 timestamp
+  source: 'stream' | 'step_finish' | 'tool_result' | 'final_reasoning';
+}
+```
+
+### Example Thoughts
+
+```json
+[
+  {
+    "step": 1,
+    "text": "I see a navigation menu with a 'Products' link",
+    "timestamp": "2026-03-14T10:30:15.123Z",
+    "source": "stream"
+  },
+  {
+    "step": 2,
+    "text": "Clicking the Products link to browse items",
+    "timestamp": "2026-03-14T10:30:18.456Z",
+    "source": "step_finish"
+  }
+]
+```
+
+## Error Handling
+
+Always wrap agent execution in try-finally blocks:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete signup",
+});
+
+try {
+  await agent.init();
+  const result = await agent.execute();
+  
+  if (!result.result.success) {
+    console.error("Task failed:", result.result.message);
+  }
+} catch (error) {
+  console.error("Agent error:", error.message);
+  if (process.env.DEBUG) {
+    console.error(error.stack);
+  }
+} finally {
+  // Always close the browser
+  await agent.close();
+}
+```
+
+## Environment Variables
+
+The BrowserAgent reads API keys from environment variables:
+
+<Tabs>
+  <Tab title="Google (Default)">
+    ```bash .env
+    GOOGLE_GENERATIVE_AI_API_KEY=your_api_key
+    # or
+    GEMINI_API_KEY=your_api_key
+    ```
+  </Tab>
+  <Tab title="Anthropic">
+    ```bash .env
+    ANTHROPIC_API_KEY=your_api_key
+    ```
+  </Tab>
+  <Tab title="OpenAI">
+    ```bash .env
+    OPENAI_API_KEY=your_api_key
+    ```
+  </Tab>
+  <Tab title="Browserbase">
+    ```bash .env
+    BROWSERBASE_API_KEY=your_api_key
+    BROWSERBASE_PROJECT_ID=your_project_id
+    ```
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Always close agents">
+    Use try-finally blocks to ensure `agent.close()` is called, even if errors occur.
+    
+    ```typescript
+    try {
+      await agent.init();
+      await agent.execute();
+    } finally {
+      await agent.close(); // Always runs
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Set appropriate maxSteps">
+    Choose `maxSteps` based on task complexity:
+    - Simple tasks (click, fill form): 5-10 steps
+    - Medium tasks (navigation, search): 15-20 steps
+    - Complex tasks (multi-page workflows): 30+ steps
+  </Accordion>
+  
+  <Accordion title="Use event callbacks for monitoring">
+    Track progress in real-time with the `onEvent` callback:
+    
+    ```typescript
+    const agent = new BrowserAgent({
+      website: "https://example.com",
+      task: "Complete checkout",
+      onEvent: (type, data) => {
+        // Log to monitoring service
+        analytics.track(`agent.${type}`, data);
+      },
+    });
+    ```
+  </Accordion>
+  
+  <Accordion title="Handle failures gracefully">
+    Check the `result.success` field and handle failures:
+    
+    ```typescript
+    const { result } = await agent.execute();
+    
+    if (!result.success) {
+      // Retry logic
+      console.log("Retrying task...");
+      await agent.execute();
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## TypeScript Types
+
+Darwin is fully typed. Import types for better IDE support:
+
+```typescript
+import {
+  BrowserAgent,
+  BrowserAgentConfig,
+  ThoughtEntry,
+} from "darwin-ui";
+
+const config: BrowserAgentConfig = {
+  website: "https://example.com",
+  task: "Find pricing",
+};
+
+const agent = new BrowserAgent(config);
+await agent.init();
+
+const { thoughts }: { thoughts: ThoughtEntry[] } = await agent.execute();
+await agent.close();
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Learn about all configuration options
+  </Card>
+  <Card title="CLI Usage" icon="terminal" href="/guides/cli-usage">
+    Use Darwin from the command line
+  </Card>
+  <Card title="API Server" icon="server" href="/guides/api-server">
+    Start the REST API for remote execution
+  </Card>
+  <Card title="Dashboard" icon="chart-line" href="/guides/dashboard">
+    Monitor agents in the web UI
+  </Card>
+</CardGroup>

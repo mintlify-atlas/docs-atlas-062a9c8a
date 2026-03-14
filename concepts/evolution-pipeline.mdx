@@ -1,0 +1,629 @@
+---
+title: Evolution Pipeline
+description: How Darwin autonomously evolves code based on user behavior and AI analysis
+---
+
+## Overview
+
+The Evolution Pipeline is Darwin's core innovation: an autonomous system that runs browser agents, analyzes user behavior and UX issues, and automatically modifies code to improve the application. It creates a continuous feedback loop of observation, analysis, and improvement.
+
+## Pipeline Architecture
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant CLI
+    participant BrowserAgent
+    participant Analytics
+    participant Analyst
+    participant Gemini
+    participant Codebase
+    
+    User->>CLI: darwin evolve
+    CLI->>Analytics: Clear events.json
+    CLI->>BrowserAgent: Run task on website
+    
+    loop Each Step
+        BrowserAgent->>BrowserAgent: Think (capture reasoning)
+        BrowserAgent->>Analytics: Track events
+    end
+    
+    BrowserAgent->>CLI: Return thoughts + result
+    CLI->>Analytics: Load events.json
+    CLI->>Analyst: analyze(events, thoughts)
+    Analyst->>Gemini: Identify UX issues
+    Gemini->>Analyst: Return analysis + problems
+    Analyst->>Gemini: Build fix prompt
+    Gemini->>Codebase: Apply code changes
+    Gemini->>Analyst: Return changes JSON
+    Analyst->>CLI: Evolution complete
+```
+
+## Running the Pipeline
+
+### CLI Command
+
+```bash
+darwin evolve --target ./demo-app
+```
+
+**Options:**
+- `--config <path>`: Path to config file (default: `darwin.config.json`)
+- `--website <url>`: Override website URL
+- `--task <task>`: Override task description
+- `--model <model>`: Override LLM model
+- `--steps <number>`: Override max steps
+- `--env <env>`: Environment (LOCAL or BROWSERBASE)
+- `--target <path>`: Target app path for code modifications (default: `../demo-app`)
+
+### API Endpoint
+
+```typescript
+POST /api/evolve
+
+Body:
+{
+  "website": "https://example.com",
+  "task": "Complete signup flow",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "targetAppPath": "/path/to/app"
+}
+
+Response:
+{
+  "sessionId": "uuid",
+  "status": "started",
+  "message": "Evolution pipeline started",
+  "config": {
+    "website": "https://example.com",
+    "task": "Complete signup flow",
+    "targetAppPath": "/path/to/app"
+  }
+}
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/cli/index.ts:165-288`
+
+## Pipeline Steps
+
+<Steps>
+  <Step title="Step 1: Clear Previous Data">
+    Clear `events.json` to start with fresh analytics:
+    
+    ```typescript
+    const eventsFilePath = path.join(targetAppPath, "events.json");
+    fs.writeFileSync(eventsFilePath, "[]", "utf-8");
+    ```
+    
+    This ensures each evolution run analyzes only current session data.
+    
+    Source: `/home/daytona/workspace/source/packages/darwin-sdk/cli/index.ts:218-221`
+  </Step>
+  
+  <Step title="Step 2: Run Browser Agent">
+    Execute the agent task and collect behavioral data:
+    
+    ```typescript
+    const agent = new BrowserAgent({
+      website: config.website,
+      task: config.task,
+      model: config.model,
+      maxSteps: config.maxSteps,
+    });
+    
+    await agent.init();
+    const { thoughts } = await agent.execute();
+    await agent.close();
+    ```
+    
+    **Collected data:**
+    - Thoughts: AI reasoning at each step
+    - Analytics: User interactions and events
+    - Steps: Total actions taken
+    
+    Source: `/home/daytona/workspace/source/packages/darwin-sdk/cli/index.ts:224-236`
+  </Step>
+  
+  <Step title="Step 3: Load Analytics Events">
+    Read analytics data from the session:
+    
+    ```typescript
+    const eventsContent = fs.readFileSync(eventsFilePath, "utf-8");
+    const events = JSON.parse(eventsContent);
+    const analyticsSnapshot: AnalyticsSnapshot = { events };
+    ```
+    
+    Events include:
+    - Session start/end
+    - Page views
+    - Clicks and interactions
+    - Form submissions
+    - Custom application events
+    
+    Source: `/home/daytona/workspace/source/packages/darwin-sdk/cli/index.ts:239-253`
+  </Step>
+  
+  <Step title="Step 4: Analyze with AI">
+    Use Gemini to identify UX issues:
+    
+    ```typescript
+    const analyst = new Analyst(targetAppPath);
+    const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+    ```
+    
+    **Analysis output:**
+    
+    ```typescript
+    interface AnalysisResult {
+      summary: string;              // Overall assessment
+      mainProblems: ProductIssue[]; // Identified issues
+      confidence: number;           // Confidence score (0-1)
+    }
+    
+    interface ProductIssue {
+      id: string;                   // Unique identifier
+      severity: 'low' | 'medium' | 'high' | 'critical';
+      evidence: string[];           // Data supporting the issue
+      hypothesis: string;           // What the problem is
+      recommendedAction: string;    // How to fix it
+      affectedArea: string;         // Which component/page
+    }
+    ```
+    
+    Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:22-90`
+  </Step>
+  
+  <Step title="Step 5: Evolve Code">
+    Generate and apply code changes:
+    
+    ```typescript
+    const evolutionResult = await analyst.evolve(analysis);
+    ```
+    
+    This:
+    1. Builds a UX improvement prompt from the analysis
+    2. Runs Gemini CLI with `--yolo` flag (auto-approve changes)
+    3. Gemini reads the codebase and makes targeted modifications
+    4. Returns structured changes JSON
+    
+    Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:172-210`
+  </Step>
+</Steps>
+
+## Analyst Component
+
+The `Analyst` class bridges the agent and code evolution:
+
+```typescript
+import { Analyst } from "@darwin/sdk";
+
+const analyst = new Analyst("/path/to/target/app");
+
+// Analyze behavior
+const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+
+// Evolve code
+const result = await analyst.evolve(analysis);
+```
+
+### Analysis Prompt
+
+The analyst uses a carefully crafted system prompt:
+
+```typescript
+const systemPrompt = `
+You are a senior product analyst and growth engineer.
+
+Your task:
+- Analyze product analytics and user thoughts
+- Identify the MOST impactful user experience problems (i.e. components)
+- Base conclusions ONLY on provided data
+- Output STRICT JSON matching the schema
+- Be concise, evidence-driven, and actionable
+`;
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:24-33`
+
+### Evidence-Based Analysis
+
+The analyst receives both analytics and AI thoughts:
+
+```typescript
+const userPrompt = `
+Analytics snapshot:
+${JSON.stringify(analytics, null, 2)}
+
+User thought process snapshot:
+${JSON.stringify(logic, null, 2)}
+
+JSON schema:
+{
+  "summary": string,
+  "mainProblems": [
+    {
+      "id": string,
+      "severity": "low" | "medium" | "high" | "critical",
+      "evidence": string[],
+      "hypothesis": string,
+      "recommendedAction": string,
+      "affectedArea": string
+    }
+  ],
+  "confidence": number
+}
+`;
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:35-57`
+
+## UX Agent Prompt
+
+The evolution step uses a specialized prompt for autonomous code changes:
+
+### Core Principles
+
+```typescript
+const prompt = `
+You are an autonomous UX/UI improvement agent.
+
+ROLE:
+- You specialize in improving user experience and interface clarity
+- You make minimal, high-impact code changes
+- You prioritize accessibility, visual hierarchy, and usability
+- You only change code when justified by evidence
+
+CRITICAL INSTRUCTION:
+- You MUST address ONLY ONE issue in this task
+- Make ONLY ONE change to fix the single issue below
+- Do NOT attempt to fix multiple issues or make multiple changes
+- Focus entirely on the single issue provided
+`;
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:100-113`
+
+### Single-Issue Focus
+
+The prompt intentionally addresses only the highest-priority issue:
+
+```typescript
+function buildUXAgentPrompt(analysis: AnalysisResult): string {
+  // Only address the highest priority issue (first one)
+  const primaryIssue = analysis.mainProblems[0];
+  
+  if (!primaryIssue) {
+    return `No issues found to address.`;
+  }
+  
+  return `
+  Issue:
+  - ID: ${primaryIssue.id}
+  - Severity: ${primaryIssue.severity}
+  - Affected Area: ${primaryIssue.affectedArea}
+  - Hypothesis: ${primaryIssue.hypothesis}
+  - Evidence:
+  ${primaryIssue.evidence.map(e => `  - ${e}`).join('\n')}
+  - Recommended Action:
+    ${primaryIssue.recommendedAction}
+  `;
+}
+```
+
+This prevents over-modification and ensures focused improvements.
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:92-126`
+
+### Change Documentation
+
+The prompt requires structured output:
+
+```typescript
+```json
+{
+  "changes": [
+    {
+      "id": "unique-id",
+      "component": "ComponentName",
+      "description": "Brief description of what was changed",
+      "type": "added" | "modified" | "removed",
+      "file": "path/to/file.tsx",
+      "explanation": "How this addresses the analytics data and user behavior"
+    }
+  ]
+}
+```
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:147-168`
+
+## Gemini CLI Integration
+
+Darwin uses the Gemini CLI (formerly Claude Code) to apply changes:
+
+```typescript
+import { spawn } from "child_process";
+
+function runClaude(instruction: string, cwd: string, streamOptions?: StreamOptions) {
+  return new Promise((resolve, reject) => {
+    const gemini = spawn(
+      "gemini",
+      ["--yolo", "-p", instruction],
+      { cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"] }
+    );
+    
+    // Stream stdout and stderr
+    gemini.stdout.on("data", (data) => {
+      streamOptions?.onStdout?.(data.toString());
+    });
+    
+    gemini.stderr.on("data", (data) => {
+      streamOptions?.onStderr?.(data.toString());
+    });
+    
+    gemini.on("close", (code) => {
+      code === 0 ? resolve({ stdout, stderr }) : reject(new Error(stderr));
+    });
+  });
+}
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/helpers/claude-helper.ts:9-51`
+
+### --yolo Flag
+
+The `--yolo` flag automatically approves all tool calls, including file modifications:
+
+```bash
+gemini --yolo -p "Fix the button color based on analytics"
+```
+
+This enables autonomous operation without manual confirmation.
+
+## Change Parsing
+
+Changes are extracted from Gemini's output:
+
+```typescript
+private parseChangesFromOutput(output: string): any[] {
+  // Look for JSON block in the output
+  const jsonMatch = output.match(/```json\s*([\s\S]*?)\s*```/);
+  if (jsonMatch) {
+    const jsonStr = jsonMatch[1].trim();
+    const parsed = JSON.parse(jsonStr);
+    if (parsed.changes && Array.isArray(parsed.changes)) {
+      return parsed.changes;
+    }
+  }
+  
+  // Fallback: try to find JSON without code block markers
+  const jsonMatch2 = output.match(/\{[\s\S]*"changes"[\s\S]*\}/);
+  if (jsonMatch2) {
+    const parsed = JSON.parse(jsonMatch2[0]);
+    if (parsed.changes && Array.isArray(parsed.changes)) {
+      return parsed.changes;
+    }
+  }
+  
+  return [];
+}
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:212-261`
+
+## Streaming Support
+
+The evolution process supports real-time streaming:
+
+```typescript
+const result = await analyst.evolve(analysis, (data, type) => {
+  if (type === 'stdout') {
+    console.log('Gemini:', data);
+  } else if (type === 'stderr') {
+    console.error('Error:', data);
+  }
+});
+```
+
+This allows live monitoring of the code evolution process.
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/analyst.ts:172-210`
+
+## Session Management
+
+Evolution sessions are tracked separately:
+
+```typescript
+// Create evolution session (marked with isEvolution: true)
+const sessionId = sessionManager.createSession(agentConfig, true);
+
+// Evolution sessions include:
+- All agent logs (thoughts, actions, status)
+- Analysis results
+- Gemini CLI output stream
+- Generated changes array
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/main.ts:408-543`
+
+## Complete Example
+
+### CLI Usage
+
+```bash
+# Initialize config
+darwin init
+
+# Edit darwin.config.json
+{
+  "website": "http://localhost:3000",
+  "task": "Try to sign up for an account",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20
+}
+
+# Run evolution
+darwin evolve --target ./my-app
+
+# Output:
+# 🧬 Darwin Evolution Pipeline
+#   Website: http://localhost:3000
+#   Task: Try to sign up for an account
+#   Target: ./my-app
+#
+# Clearing previous events...
+# ✓ Events cleared
+#
+# Step 1: Running browser agent...
+# ✓ Agent completed with 12 thoughts
+#
+# Step 2: Loading analytics events...
+# ✓ Loaded 45 events
+#
+# Step 3: Analyzing data with Gemini...
+# ✓ Analysis complete: 2 issues found
+#   Summary: Sign up button lacks visual prominence, causing confusion
+#
+# Step 4: Evolving codebase with Gemini...
+# [Gemini CLI output streams here...]
+# ✓ Evolution complete!
+```
+
+### Programmatic Usage
+
+```typescript
+import { BrowserAgent } from "@darwin/sdk";
+import { Analyst } from "@darwin/sdk";
+import * as fs from "fs";
+import * as path from "path";
+
+async function evolutionPipeline() {
+  const targetAppPath = "./my-app";
+  const eventsPath = path.join(targetAppPath, "events.json");
+  
+  // Clear previous events
+  fs.writeFileSync(eventsPath, "[]", "utf-8");
+  
+  // Step 1: Run agent
+  const agent = new BrowserAgent({
+    website: "http://localhost:3000",
+    task: "Complete the checkout process",
+  });
+  
+  try {
+    await agent.init();
+    const { thoughts } = await agent.execute();
+    console.log(`Captured ${thoughts.length} thoughts`);
+    
+    // Step 2: Load analytics
+    const eventsContent = fs.readFileSync(eventsPath, "utf-8");
+    const events = JSON.parse(eventsContent);
+    const analyticsSnapshot = { events };
+    console.log(`Loaded ${events.length} events`);
+    
+    // Step 3: Analyze
+    const analyst = new Analyst(targetAppPath);
+    const analysis = await analyst.analyze(analyticsSnapshot, thoughts);
+    console.log(`Found ${analysis.mainProblems.length} issues`);
+    console.log(`Summary: ${analysis.summary}`);
+    
+    // Step 4: Evolve
+    const result = await analyst.evolve(analysis, (data, type) => {
+      process.stdout.write(data);
+    });
+    
+    console.log(`Evolution complete!`);
+    if (result.changes) {
+      console.log(`Applied ${result.changes.length} changes:`);
+      result.changes.forEach((change: any) => {
+        console.log(`- ${change.file}: ${change.description}`);
+      });
+    }
+  } finally {
+    await agent.close();
+  }
+}
+
+evolutionPipeline().catch(console.error);
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Start with Clear Tasks">
+    Use specific, measurable tasks:
+    
+    ✅ "Sign up for an account using the registration form"
+    
+    ❌ "Use the website"
+  </Accordion>
+  
+  <Accordion title="Run on Representative Flows">
+    Test user journeys that matter:
+    - Onboarding flows
+    - Checkout processes
+    - Key conversion paths
+  </Accordion>
+  
+  <Accordion title="Review Changes Before Deploying">
+    Evolution is autonomous but you should:
+    - Review the changes JSON
+    - Test modifications locally
+    - Use version control
+  </Accordion>
+  
+  <Accordion title="Iterate Incrementally">
+    Run multiple evolution cycles:
+    1. First run identifies critical issues
+    2. Second run catches medium-priority problems
+    3. Each iteration improves the experience
+  </Accordion>
+  
+  <Accordion title="Monitor Confidence Scores">
+    The analysis includes a confidence score (0-1):
+    - > 0.8: High confidence, likely accurate
+    - 0.5-0.8: Medium confidence, review recommended
+    - < 0.5: Low confidence, may need more data
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+### No Issues Found
+
+If the analysis returns no problems:
+- Ensure analytics are being tracked (check `events.json`)
+- Verify thoughts are being captured (check console output)
+- Try a more complex task that exercises more UI
+
+### Gemini CLI Errors
+
+If code evolution fails:
+- Ensure Gemini CLI is installed (`npm install -g @anthropic-ai/claude-cli`)
+- Check `GEMINI_API_KEY` or `GOOGLE_API_KEY` is set
+- Verify target app path exists and is writable
+
+### Changes Not Applied
+
+If changes aren't being made:
+- Check Gemini CLI has file write permissions
+- Ensure `--yolo` flag is being used
+- Review Gemini CLI output for errors
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="BrowserAgent" icon="robot" href="/concepts/browser-agent">
+    Learn how the agent collects behavioral data
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/concepts/architecture">
+    Understand the complete system design
+  </Card>
+  <Card title="Hybrid Mode" icon="merge" href="/concepts/hybrid-mode">
+    See how hybrid automation works
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Try the evolution pipeline yourself
+  </Card>
+</CardGroup>

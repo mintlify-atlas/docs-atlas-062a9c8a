@@ -1,80 +1,461 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Build your first AI-powered browser automation with Darwin in minutes"
 ---
 
-## Get started in three steps
+This guide will walk you through creating your first browser automation with Darwin, from initialization to execution.
 
-Get your documentation site running locally and make your first customization.
+## What You'll Build
 
-### Step 1: Set up your local environment
+You'll create a browser automation that navigates to a website, performs a task, and returns structured thoughts about its reasoning process. Darwin will open a visible browser window so you can watch the AI agent work in real-time.
+
+<Note>
+  Before starting, ensure you've completed the [Installation](/installation) guide and have your API keys configured.
+</Note>
+
+## Quick Start with CLI
+
+The fastest way to get started is using Darwin's command-line interface.
+
+<Steps>
+  <Step title="Initialize a new project">
+    Create a configuration file for your automation:
+
+    ```bash
+    npx darwin init
+    ```
+
+    This creates a `darwin.config.json` file with default settings:
+
+    ```json darwin.config.json
+    {
+      "website": "https://example.com",
+      "task": "Click the sign up button and fill out the registration form",
+      "model": "google/gemini-3-flash-preview",
+      "maxSteps": 20,
+      "env": "LOCAL",
+      "verbose": 1
+    }
+    ```
+
+    <Tip>
+      You can create a config with a custom name: `npx darwin init --config my-automation.json`
+    </Tip>
+  </Step>
+
+  <Step title="Configure your automation">
+    Edit `darwin.config.json` to set your target website and task:
+
+    ```json darwin.config.json
+    {
+      "website": "https://www.wikipedia.org",
+      "task": "Search for 'artificial intelligence' and click the first result",
+      "model": "google/gemini-3-flash-preview",
+      "maxSteps": 20,
+      "env": "LOCAL",
+      "verbose": 1
+    }
+    ```
+
+    **Configuration options**:
+    - `website`: The URL to navigate to
+    - `task`: Natural language description of what the agent should do
+    - `model`: AI model to use (see [Models Guide](/integrations/models))
+    - `maxSteps`: Maximum number of actions the agent can take (default: 20)
+    - `env`: `"LOCAL"` (visible browser) or `"BROWSERBASE"` (cloud)
+    - `verbose`: Logging level (0=silent, 1=info, 2=debug)
+  </Step>
+
+  <Step title="Run your automation">
+    Execute the automation with a single command:
+
+    ```bash
+    npx darwin run
+    ```
+
+    Darwin will:
+    1. Open a Chrome browser window (headful mode)
+    2. Navigate to your website
+    3. Display real-time overlays showing:
+       - Timer counting elapsed time
+       - Analytics event notifications
+       - AI reasoning thoughts (subtitles)
+    4. Execute your task step by step
+    5. Print captured thoughts to the console
+
+    <Warning>
+      The browser will close automatically when the task completes. If you want to keep it open for inspection, add a breakpoint or use programmatic mode with custom close timing.
+    </Warning>
+  </Step>
+
+  <Step title="Review the results">
+    After execution completes, you'll see output like:
+
+    ```bash
+    ✓ Task completed
+      Thoughts captured: 8
+
+    📋 Thoughts JSON:
+    [
+      {
+        "step": 1,
+        "text": "I see the Wikipedia homepage. Looking for the search box.",
+        "timestamp": "2026-03-14T10:30:15.123Z",
+        "source": "stream"
+      },
+      {
+        "step": 2,
+        "text": "Found search input. Typing 'artificial intelligence'.",
+        "timestamp": "2026-03-14T10:30:18.456Z",
+        "source": "step_finish"
+      }
+      // ... more thoughts
+    ]
+    ```
+
+    Each thought shows:
+    - `step`: Which automation step it came from
+    - `text`: The AI's reasoning
+    - `timestamp`: When it was captured
+    - `source`: How it was captured (stream, step_finish, tool_result, or final_reasoning)
+  </Step>
+</Steps>
+
+## Quick Start with SDK
+
+For more control, use Darwin programmatically in your Node.js application.
+
+<Steps>
+  <Step title="Import the BrowserAgent">
+    Create a new file `automation.ts`:
+
+    ```typescript automation.ts
+    import { BrowserAgent } from 'darwin-ui/core';
+
+    async function runAutomation() {
+      // Your automation code will go here
+    }
+
+    runAutomation();
+    ```
+  </Step>
+
+  <Step title="Configure and initialize the agent">
+    Create a `BrowserAgent` instance with your configuration:
+
+    ```typescript automation.ts
+    import { BrowserAgent } from 'darwin-ui/core';
+
+    async function runAutomation() {
+      const agent = new BrowserAgent({
+        website: "https://www.wikipedia.org",
+        task: "Search for 'artificial intelligence' and click the first result",
+        model: "google/gemini-3-flash-preview",
+        maxSteps: 20,
+        env: "LOCAL",
+        verbose: 2, // Enable debug logging
+      });
+
+      // Initialize the Stagehand browser
+      await agent.init();
+      console.log('Browser initialized');
+    }
+
+    runAutomation();
+    ```
+
+    <Tip>
+      Set `verbose: 2` during development to see detailed logs of every action.
+    </Tip>
+  </Step>
+
+  <Step title="Execute the task">
+    Run the automation and handle the results:
+
+    ```typescript automation.ts
+    import { BrowserAgent } from 'darwin-ui/core';
+
+    async function runAutomation() {
+      const agent = new BrowserAgent({
+        website: "https://www.wikipedia.org",
+        task: "Search for 'artificial intelligence' and click the first result",
+        model: "google/gemini-3-flash-preview",
+        maxSteps: 20,
+        env: "LOCAL",
+        verbose: 2,
+      });
+
+      try {
+        await agent.init();
+        
+        // Execute and get results
+        const { thoughts, result, steps } = await agent.execute();
+        
+        console.log(`Completed in ${steps} steps`);
+        console.log(`Captured ${thoughts.length} thoughts`);
+        console.log('Final result:', result.message);
+        
+        // Process thoughts
+        thoughts.forEach(thought => {
+          console.log(`[Step ${thought.step}] ${thought.text}`);
+        });
+      } finally {
+        // Always close the browser
+        await agent.close();
+      }
+    }
+
+    runAutomation();
+    ```
+  </Step>
+
+  <Step title="Run your script">
+    Execute with ts-node or compile and run:
+
+    ```bash
+    # With ts-node
+    npx ts-node automation.ts
+
+    # Or compile and run
+    npx tsc automation.ts
+    node automation.js
+    ```
+  </Step>
+</Steps>
+
+## Advanced: Real-Time Event Handling
+
+Stream events in real-time as the agent works:
+
+```typescript
+import { BrowserAgent } from 'darwin-ui/core';
+
+const agent = new BrowserAgent({
+  website: "https://www.wikipedia.org",
+  task: "Search for 'artificial intelligence'",
+  model: "google/gemini-3-flash-preview",
+  verbose: 1,
+  
+  // Event callback for real-time updates
+  onEvent: (type, data) => {
+    switch (type) {
+      case 'think':
+        console.log('💭 Thinking:', data.text);
+        break;
+      case 'action':
+        console.log('🔧 Action:', data.toolName, data.args);
+        break;
+      case 'status':
+        console.log('📊 Status:', data.status);
+        break;
+      case 'error':
+        console.error('❌ Error:', data);
+        break;
+    }
+  }
+});
+
+await agent.init();
+await agent.execute();
+await agent.close();
+```
+
+## CLI Command Reference
+
+Override config values without editing the file:
+
+<CodeGroup>
+
+```bash Website & Task
+# Override website and task
+npx darwin run \
+  --website "https://github.com" \
+  --task "Navigate to the pricing page"
+```
+
+```bash Model & Steps
+# Use different model and max steps
+npx darwin run \
+  --model "anthropic/claude-sonnet-4-5-20250929" \
+  --steps 30
+```
+
+```bash Browserbase Mode
+# Run in cloud browser
+npx darwin run \
+  --env BROWSERBASE \
+  --website "https://example.com" \
+  --task "Your task"
+```
+
+```bash Custom Config
+# Use a different config file
+npx darwin run --config production.json
+```
+
+</CodeGroup>
+
+## Update Configuration
+
+Use the `config` command to update settings:
+
+```bash
+# Set website
+npx darwin config --set-website "https://github.com"
+
+# Set task
+npx darwin config --set-task "Find the documentation link"
+
+# Set model
+npx darwin config --set-model "google/gemini-3-flash-preview"
+
+# Set max steps
+npx darwin config --set-steps 25
+```
+
+## Complete Example: Form Automation
+
+Here's a complete example that automates form filling:
+
+<CodeGroup>
+
+```typescript SDK
+import { BrowserAgent } from 'darwin-ui/core';
+
+async function automateRegistration() {
+  const agent = new BrowserAgent({
+    website: "https://example.com/signup",
+    task: "Fill out the registration form with test data and submit",
+    model: "google/gemini-3-flash-preview",
+    maxSteps: 30,
+    env: "LOCAL",
+    verbose: 2,
+    
+    // Optional: Custom system prompt
+    systemPrompt: `You are automating a signup form.
+    - Use realistic test data
+    - Fill all required fields
+    - Check for validation errors
+    - Submit the form only when all fields are valid`
+  });
+
+  try {
+    await agent.init();
+    console.log('Starting registration automation...');
+    
+    const { thoughts, result, steps } = await agent.execute();
+    
+    if (result.success) {
+      console.log('✅ Registration completed successfully');
+    } else {
+      console.log('⚠️  Registration incomplete:', result.message);
+    }
+    
+    // Save thoughts for analysis
+    const fs = require('fs');
+    fs.writeFileSync(
+      'registration-thoughts.json',
+      JSON.stringify(thoughts, null, 2)
+    );
+    
+  } finally {
+    await agent.close();
+  }
+}
+
+automateRegistration().catch(console.error);
+```
+
+```json CLI Config
+{
+  "website": "https://example.com/signup",
+  "task": "Fill out the registration form with test data and submit",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 30,
+  "env": "LOCAL",
+  "verbose": 2,
+  "systemPrompt": "You are automating a signup form. Use realistic test data, fill all required fields, check for validation errors, and submit only when all fields are valid."
+}
+```
+
+```bash CLI Command
+npx darwin run \
+  --website "https://example.com/signup" \
+  --task "Fill out the registration form with test data and submit" \
+  --steps 30
+```
+
+</CodeGroup>
+
+## What's Happening Behind the Scenes?
+
+When you run a Darwin automation:
 
 <AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+  <Accordion title="1. Browser Initialization" icon="browser">
+    Darwin initializes Stagehand V3 with hybrid mode enabled, which combines:
+    - **DOM-based actions**: Reliable element selection using the accessibility tree
+    - **Coordinate-based actions**: Visual understanding for complex interactions
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
+    In LOCAL mode, the browser runs headful so you can watch the automation.
   </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+
+  <Accordion title="2. Page Overlays" icon="layer-group">
+    Darwin injects three real-time overlays into the page:
+    - **Timer overlay**: Shows elapsed time
+    - **Analytics overlay**: Displays event notifications
+    - **Reasoning overlay**: Shows AI thoughts as subtitles
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
+    These overlays help you understand what the agent is doing and why.
+  </Accordion>
+
+  <Accordion title="3. AI-Powered Navigation" icon="brain">
+    The agent uses your chosen AI model to:
+    - Observe the page state (screenshot, DOM, aria tree)
+    - Reason about what action to take next
+    - Execute actions using Stagehand's tool system
+    - Adapt to unexpected page states
+    
+    The `think` tool is called before each action to capture reasoning.
+  </Accordion>
+
+  <Accordion title="4. Thought Capture" icon="book">
+    Darwin captures thoughts from multiple sources:
+    - **Stream**: Real-time thoughts as they're generated
+    - **Step finish**: Thoughts at the end of each step
+    - **Tool result**: Thoughts from tool execution results
+    - **Final reasoning**: Final thoughts before closing
+    
+    Duplicate thoughts are automatically filtered out.
+  </Accordion>
+
+  <Accordion title="5. Session Management" icon="clock">
+    Darwin tracks the entire session:
+    - Session ID and user ID (stored in localStorage/sessionStorage)
+    - All analytics events triggered on the page
+    - Session duration and completion status
+    
+    This data powers the Evolution Pipeline for self-improving applications.
   </Accordion>
 </AccordionGroup>
 
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+## Next Steps
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Evolution Pipeline" icon="dna" href="/concepts/evolution-pipeline">
+    Learn how Darwin analyzes usage and evolves your codebase
+  </Card>
+  <Card title="Configuration Guide" icon="gear" href="/guides/configuration">
+    Explore all configuration options in depth
+  </Card>
+  <Card title="Dashboard" icon="grid" href="/guides/dashboard">
+    Manage automations with the visual dashboard
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/browser-agent">
+    Full BrowserAgent API documentation
+  </Card>
 </CardGroup>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  Try the `darwin evolve` command to run the full evolution pipeline: browser agent → analytics analysis → AI-driven code improvements. See [Evolution Pipeline](/concepts/evolution-pipeline) for details.
 </Note>

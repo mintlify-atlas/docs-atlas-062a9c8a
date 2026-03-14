@@ -1,0 +1,488 @@
+---
+title: Hybrid Mode
+description: Understanding Darwin's hybrid automation combining DOM and coordinate-based actions
+---
+
+## Overview
+
+Hybrid mode is a key feature of Darwin's browser automation that combines two complementary approaches: **DOM-based actions** (using element selectors) and **coordinate-based actions** (using visual positioning). This dual strategy provides more reliable automation that adapts to different scenarios.
+
+## What is Hybrid Mode?
+
+Hybrid mode leverages Stagehand V3's experimental features to intelligently choose between DOM manipulation and coordinate-based interactions:
+
+```typescript
+const agent = this.stagehand.agent({
+  mode: "hybrid",           // Enable hybrid mode
+  model: this.config.model,
+  stream: true,
+  systemPrompt: this.config.systemPrompt,
+});
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:113-118`
+
+<Note>
+Hybrid mode requires `experimental: true` in the Stagehand configuration. This is automatically set by BrowserAgent.
+</Note>
+
+## Two Automation Strategies
+
+### DOM-Based Actions
+
+**How it works:**
+- Analyzes the HTML structure (DOM tree)
+- Finds elements using selectors (CSS, XPath, ARIA labels)
+- Interacts with elements programmatically
+
+**Best for:**
+- Semantic HTML with good accessibility
+- Forms with proper labels and IDs
+- Interactive elements with clear selectors
+- Headless automation scenarios
+
+**Example:**
+```typescript
+// DOM-based click
+await page.click('button[aria-label="Sign up"]');
+
+// DOM-based form fill
+await page.fill('input[name="email"]', 'user@example.com');
+
+// DOM-based navigation
+await page.click('a[href="/pricing"]');
+```
+
+**Limitations:**
+- Fails when elements lack good selectors
+- Breaks with dynamic IDs or class names
+- Struggles with shadow DOM or iframes
+- Can't interact with canvas/visual elements
+
+### Coordinate-Based Actions
+
+**How it works:**
+- Uses computer vision to understand the page visually
+- Identifies elements by their visual appearance
+- Moves cursor to coordinates and performs actions
+- Mimics human-like interaction patterns
+
+**Best for:**
+- Visual elements without semantic markup
+- Canvas-based applications
+- Complex interactive UIs (games, design tools)
+- Testing visual hierarchy and layout
+
+**Example:**
+```typescript
+// Coordinate-based click (simulated)
+await page.mouse.move(450, 320);  // Move to button position
+await page.mouse.click(450, 320); // Click at coordinates
+
+// Natural cursor movement
+await smoothMoveTo(page, startX, startY, endX, endY);
+```
+
+**Limitations:**
+- Requires visual processing (slower)
+- Sensitive to layout changes
+- Needs visible browser window (headful mode)
+- May fail with viewport size changes
+
+## How Hybrid Mode Chooses
+
+The agent intelligently selects the best approach based on:
+
+1. **Element Availability**: If a good selector exists, use DOM
+2. **Interaction Type**: Forms typically use DOM, visual elements use coordinates
+3. **Reliability**: Falls back to coordinates if DOM approach fails
+4. **Context**: Considers previous actions and page structure
+
+```mermaid
+graph TD
+    A[Agent Action] --> B{Good Selector?}
+    B -->|Yes| C{DOM Interaction Works?}
+    B -->|No| F[Use Coordinates]
+    C -->|Yes| D[Use DOM]
+    C -->|No| E{Visual Element?}
+    E -->|Yes| F
+    E -->|No| G[Retry with Alternative]
+```
+
+## Benefits of Hybrid Mode
+
+<CardGroup cols={2}>
+  <Card title="Robustness" icon="shield">
+    Falls back when one method fails, reducing flakiness and increasing success rate.
+  </Card>
+  
+  <Card title="Flexibility" icon="arrows-split-up-and-left">
+    Works with both semantic and visual interfaces, handling diverse UI patterns.
+  </Card>
+  
+  <Card title="Human-like" icon="user">
+    Coordinate-based actions with cursor movement feel more natural and realistic.
+  </Card>
+  
+  <Card title="Adaptability" icon="wand-magic-sparkles">
+    Adjusts to changes in selectors or layout without breaking.
+  </Card>
+</CardGroup>
+
+## Configuration
+
+Hybrid mode is enabled by default in Darwin:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete checkout",
+  // Hybrid mode automatically enabled
+  // No additional config needed
+});
+```
+
+Under the hood, BrowserAgent configures Stagehand:
+
+```typescript
+// Stagehand config
+const stagehandConfig = {
+  env: this.config.env,
+  experimental: true,  // Required for hybrid mode
+  verbose: this.config.verbose,
+};
+
+this.stagehand = new Stagehand(stagehandConfig);
+await this.stagehand.init();
+
+// Agent config
+const agent = this.stagehand.agent({
+  mode: "hybrid",  // Hybrid mode enabled
+  model: this.config.model,
+  stream: true,
+});
+```
+
+Source: `/home/daytona/workspace/source/packages/darwin-sdk/core/browser-agent.ts:46-118`
+
+## Cursor Highlighting
+
+In LOCAL environment, hybrid mode includes visible cursor highlighting:
+
+- Cursor movements are animated smoothly
+- Mouse position is visible in real-time
+- Human-like movement patterns (bezier curves)
+- Helps visualize what the agent is doing
+
+**Enabled automatically:**
+```typescript
+const agent = new BrowserAgent({
+  env: "LOCAL",  // Cursor highlighting works in LOCAL mode
+  // ...
+});
+```
+
+<Warning>
+Cursor highlighting only works in LOCAL (headful) mode. BROWSERBASE (headless) mode doesn't support visual cursor feedback.
+</Warning>
+
+## Headful vs Headless
+
+### LOCAL (Headful)
+
+**Features:**
+- Visible browser window
+- Real cursor movement and highlighting
+- Overlays (timer, analytics, reasoning)
+- Best for development and debugging
+
+**Configuration:**
+```typescript
+const agent = new BrowserAgent({
+  env: "LOCAL",
+  website: "https://example.com",
+  task: "Navigate to pricing",
+});
+```
+
+**Use cases:**
+- Local development and testing
+- Visual debugging of automation
+- Recording demos and videos
+- Understanding agent behavior
+
+### BROWSERBASE (Headless)
+
+**Features:**
+- Cloud-based browser execution
+- No visual output (faster)
+- Still uses hybrid mode (DOM + coordinates)
+- Best for production and CI/CD
+
+**Configuration:**
+```typescript
+const agent = new BrowserAgent({
+  env: "BROWSERBASE",
+  apiKey: process.env.BROWSERBASE_API_KEY,
+  projectId: process.env.BROWSERBASE_PROJECT_ID,
+  website: "https://example.com",
+  task: "Check inventory",
+});
+```
+
+**Use cases:**
+- Production monitoring
+- Continuous integration
+- Parallel execution at scale
+- Resource-constrained environments
+
+## Human-Like Behavior
+
+Hybrid mode with coordinates enables natural interactions:
+
+### Natural Cursor Movement
+
+```typescript
+// Smooth bezier curve movement
+await moveCursor(page, {
+  from: { x: 100, y: 200 },
+  to: { x: 450, y: 320 },
+  duration: 800,  // milliseconds
+  curve: 'bezier',
+});
+```
+
+### Human-Like Delays
+
+```typescript
+// Realistic delays between actions
+await page.mouse.move(x, y);
+await delay(randomBetween(100, 300));  // Natural pause
+await page.mouse.click(x, y);
+```
+
+### Smooth Scrolling
+
+```typescript
+// Gradual scroll instead of instant jump
+await smoothScroll(page, {
+  to: 1200,
+  duration: 1000,
+  easing: 'easeInOut',
+});
+```
+
+These behaviors make automation less detectable and more realistic.
+
+## Practical Examples
+
+### Example 1: Form Interaction (DOM-Preferred)
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com/signup",
+  task: "Fill out the registration form",
+});
+
+await agent.init();
+await agent.execute();
+
+// Agent will likely use DOM actions:
+// 1. page.fill('input[name="email"]', '...')
+// 2. page.fill('input[name="password"]', '...')
+// 3. page.click('button[type="submit"]')
+```
+
+**Why DOM?** Form fields have semantic markup with proper names/IDs.
+
+### Example 2: Visual Navigation (Coordinates-Preferred)
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://design-tool.com",
+  task: "Click the blue circle in the canvas",
+});
+
+await agent.init();
+await agent.execute();
+
+// Agent will likely use coordinate actions:
+// 1. Analyze canvas visually
+// 2. Locate blue circle position
+// 3. Move cursor to coordinates
+// 4. Click at position
+```
+
+**Why coordinates?** Canvas elements don't have DOM selectors.
+
+### Example 3: Mixed Interaction (Hybrid)
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://ecommerce.com",
+  task: "Add red shirt to cart and proceed to checkout",
+});
+
+await agent.init();
+await agent.execute();
+
+// Agent uses both approaches:
+// 1. DOM: page.click('a[href="/products"]')  // Navigate
+// 2. Coordinates: Click on red shirt thumbnail  // Visual selection
+// 3. DOM: page.click('button.add-to-cart')    // Add to cart
+// 4. DOM: page.click('a[href="/checkout"]')  // Checkout
+```
+
+**Why hybrid?** Combines semantic navigation with visual product selection.
+
+## Debugging Hybrid Mode
+
+Use verbose logging to see which method is used:
+
+```typescript
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Click the login button",
+  verbose: 2,  // Enable debug logging
+});
+
+await agent.init();
+await agent.execute();
+
+// Console output shows:
+// 🔧 Action: click
+// 💭 Thinking: I see the login button in the top right
+// 🔧 Action: screenshot  // Taking screenshot for visual analysis
+// 🔧 Action: move_mouse  // Coordinate-based approach
+// 🔧 Action: click       // Click at coordinates
+```
+
+## Performance Considerations
+
+### DOM-Based Performance
+
+- **Speed**: Fast (milliseconds)
+- **Resource Usage**: Low
+- **Reliability**: High (when selectors are stable)
+
+### Coordinate-Based Performance
+
+- **Speed**: Moderate (requires visual processing)
+- **Resource Usage**: Higher (screenshot analysis)
+- **Reliability**: High (robust to selector changes)
+
+### Optimization Tips
+
+1. **Use semantic HTML** to favor faster DOM actions
+2. **Keep viewport size consistent** for coordinate reliability
+3. **Reduce maxSteps** if using mostly visual interactions
+4. **Use BROWSERBASE** for faster execution without visual overhead
+
+## Comparison Table
+
+| Feature | DOM-Based | Coordinate-Based | Hybrid Mode |
+|---------|-----------|------------------|-------------|
+| Speed | ⚡⚡⚡ Fast | ⚡⚡ Moderate | ⚡⚡⚡ Adaptive |
+| Robustness | ⚠️ Selector-dependent | ✅ Layout-robust | ✅✅ Best |
+| Semantic Forms | ✅✅ Excellent | ⚠️ Possible | ✅✅ Excellent |
+| Visual Elements | ❌ Limited | ✅✅ Excellent | ✅✅ Excellent |
+| Headless Support | ✅ Yes | ⚠️ Limited | ✅ Yes |
+| Human-like | ⚠️ Robotic | ✅✅ Natural | ✅✅ Natural |
+| Accessibility | ✅✅ Respects ARIA | ⚠️ Visual only | ✅✅ Best |
+
+## When to Use Each Mode
+
+<AccordionGroup>
+  <Accordion title="Use Hybrid Mode (Recommended)">
+    **Default choice for most use cases:**
+    - General web automation
+    - E-commerce flows
+    - SaaS applications
+    - Testing user journeys
+    - Unknown UI structure
+    
+    Hybrid mode automatically chooses the best approach.
+  </Accordion>
+  
+  <Accordion title="Prefer DOM-Based (if available)">
+    **When you have control over the UI:**
+    - Well-structured forms
+    - Accessible web applications
+    - Semantic HTML with good selectors
+    - Headless CI/CD environments
+    - Performance-critical automation
+    
+    Note: Hybrid mode will automatically use DOM when appropriate.
+  </Accordion>
+  
+  <Accordion title="Need Coordinate-Based">
+    **Visual or canvas-based UIs:**
+    - Design tools (Figma-like)
+    - Canvas-based games
+    - Interactive visualizations
+    - Elements without selectors
+    - Testing visual positioning
+    
+    Note: Hybrid mode includes coordinate support automatically.
+  </Accordion>
+</AccordionGroup>
+
+## System Requirements
+
+### For Hybrid Mode
+
+- Stagehand V3 with `experimental: true`
+- Supported LLM model (Gemini, Claude, GPT-4)
+- Chrome/Chromium browser (LOCAL) or Browserbase account
+
+### For Coordinate Actions
+
+- Additional: Headful browser recommended (LOCAL env)
+- Sufficient viewport size (default: 1288x711)
+- Visual processing capabilities
+
+## Troubleshooting
+
+### Actions Failing
+
+If hybrid mode actions fail:
+
+1. **Check verbosity**: Set `verbose: 2` to see detailed logs
+2. **Verify selectors**: Inspect if DOM elements have good attributes
+3. **Test viewport**: Ensure consistent size for coordinate actions
+4. **Review screenshots**: Check what the agent "sees"
+
+### Slow Execution
+
+If automation is slow:
+
+1. **Improve HTML semantics**: Better selectors → faster DOM actions
+2. **Use BROWSERBASE**: Cloud execution can be faster
+3. **Reduce maxSteps**: Limit exploration depth
+4. **Optimize model**: Try faster models like `gemini-3-flash-preview`
+
+### Coordinate Inaccuracy
+
+If coordinate clicks miss targets:
+
+1. **Fix viewport size**: Use consistent dimensions
+2. **Check zoom level**: Ensure 100% zoom
+3. **Test in LOCAL**: Verify visual behavior in headful mode
+4. **Improve contrast**: Better visual distinction helps accuracy
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="BrowserAgent" icon="robot" href="/concepts/browser-agent">
+    Learn how BrowserAgent implements hybrid mode
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/concepts/architecture">
+    Understand how hybrid mode fits in the system
+  </Card>
+  <Card title="Evolution Pipeline" icon="dna" href="/concepts/evolution-pipeline">
+    See how hybrid mode enables better UX analysis
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Try hybrid mode automation yourself
+  </Card>
+</CardGroup>

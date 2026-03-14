@@ -1,0 +1,160 @@
+---
+title: "darwin config"
+description: "Manage configuration settings"
+---
+
+## Overview
+
+The `darwin config` command allows you to view and update configuration settings programmatically without manually editing the config file.
+
+## Syntax
+
+```bash
+darwin config [options]
+```
+
+## Options
+
+<ParamField path="-c, --config" type="string" default="darwin.config.json">
+  Path to the configuration file to manage
+</ParamField>
+
+<ParamField path="--set-website" type="string">
+  Set the website URL in the config file
+</ParamField>
+
+<ParamField path="--set-task" type="string">
+  Set the task description in the config file
+</ParamField>
+
+<ParamField path="--set-model" type="string">
+  Set the model in the config file
+</ParamField>
+
+<ParamField path="--set-steps" type="number">
+  Set the maximum number of steps in the config file
+</ParamField>
+
+## Examples
+
+### View current configuration
+
+Display the current config without making changes:
+
+```bash
+darwin config
+```
+
+**Output:**
+```
+✓ Configuration updated: darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Click the login button",
+  "model": "claude-3-5-sonnet-20241022",
+  "maxSteps": 50,
+  "env": "LOCAL"
+}
+```
+
+### Set website URL
+
+Update the website URL:
+
+```bash
+darwin config --set-website "https://app.example.com"
+```
+
+**Output:**
+```
+✓ Configuration updated: darwin.config.json
+{
+  "website": "https://app.example.com",
+  "task": "Click the login button",
+  "model": "claude-3-5-sonnet-20241022",
+  "maxSteps": 50,
+  "env": "LOCAL"
+}
+```
+
+### Set task description
+
+Update the task:
+
+```bash
+darwin config --set-task "Navigate to settings and enable notifications"
+```
+
+### Set model
+
+Change the model:
+
+```bash
+darwin config --set-model "gpt-4"
+```
+
+### Set max steps
+
+Limit the maximum number of steps:
+
+```bash
+darwin config --set-steps 25
+```
+
+### Update multiple settings
+
+Set multiple configuration values at once:
+
+```bash
+darwin config \
+  --set-website "https://dashboard.example.com" \
+  --set-task "Export user data to CSV" \
+  --set-model "claude-3-5-sonnet-20241022" \
+  --set-steps 30
+```
+
+**Output:**
+```
+✓ Configuration updated: darwin.config.json
+{
+  "website": "https://dashboard.example.com",
+  "task": "Export user data to CSV",
+  "model": "claude-3-5-sonnet-20241022",
+  "maxSteps": 30,
+  "env": "LOCAL"
+}
+```
+
+### Use custom config file
+
+Manage a different configuration file:
+
+```bash
+darwin config --config my-config.json --set-website "https://example.com"
+```
+
+## Behavior
+
+- Loads the existing configuration file if it exists
+- If the config file doesn't exist, creates a new one with default values
+- Updates only the specified settings, leaving others unchanged
+- Saves the updated configuration back to the file
+- Outputs the complete updated configuration as JSON
+- Exits with code 0 on success, 1 on error
+
+## Auto-creation
+
+If the config file doesn't exist, `darwin config` will automatically create it:
+
+```bash
+darwin config --set-website "https://example.com"
+```
+
+This is equivalent to running `darwin init` followed by setting the website.
+
+## Next Steps
+
+After updating your configuration:
+
+1. Run [`darwin run`](/api/cli/run) to execute your task with the new settings
+2. Or run [`darwin evolve`](/api/cli/evolve) to execute the full evolution pipeline

@@ -1,0 +1,428 @@
+---
+title: Analytics Tracking
+description: Track user interactions and agent behavior with built-in analytics integration
+---
+
+Darwin includes robust analytics tracking capabilities that help you understand how users interact with your application and how AI agents perform tasks. The framework integrates seamlessly with Amplitude and provides custom event tracking.
+
+## Analytics Architecture
+
+Darwin's analytics system consists of:
+
+1. **Event Types**: Structured data types for analytics events
+2. **Analytics Overlay**: Visual feedback for tracked events
+3. **Session Management**: Automatic session tracking and lifecycle
+4. **Amplitude Integration**: Direct integration with Amplitude analytics
+
+## Event Types
+
+Darwin defines analytics types in `analytic-types.ts`:
+
+```typescript
+// Basic event structure - flexible for any data
+export type AnalyticsEvent = Record<string, any>;
+
+// Collection of events for analysis
+export interface AnalyticsSnapshot {
+  events: AnalyticsEvent[];
+}
+
+// Issue severity levels
+export type Severity = 'low' | 'medium' | 'high' | 'critical';
+
+// Product issues discovered through analytics
+export interface ProductIssue {
+  id: string;
+  severity: Severity;
+  evidence: string[];
+  hypothesis: string;
+  recommendedAction: string;
+  affectedArea: string;
+}
+
+// Analysis results from event data
+export interface AnalysisResult {
+  summary: string;
+  mainProblems: ProductIssue[];
+  confidence: number;
+}
+```
+
+## Basic Event Tracking
+
+### Client-Side Tracking
+
+Darwin automatically exposes a `trackEvent` function to the browser context:
+
+```javascript
+// Track a simple event
+trackEvent('button_clicked', {
+  button_id: 'signup',
+  page_name: '/home'
+});
+
+// Track with custom properties
+trackEvent('form_submitted', {
+  form_id: 'registration',
+  field_count: 5,
+  completion_time: 45000 // ms
+});
+
+// Track navigation
+trackEvent('page_viewed', {
+  page_name: window.location.pathname,
+  referrer: document.referrer
+});
+```
+
+### Server-Side Event API
+
+Events can be tracked via POST requests to `/api/events`:
+
+```typescript
+// POST /api/events
+{
+  "event": "session_started",
+  "session_id": "sess_123456",
+  "user_id": "user_789",
+  "timestamp": 1678901234567,
+  "page_name": "/dashboard",
+  "task": "Complete user onboarding"
+}
+```
+
+## Analytics Overlay Integration
+
+The analytics overlay automatically intercepts and displays tracked events:
+
+```typescript
+import { injectAnalyticsOverlay } from 'darwin-sdk';
+
+// Enable visual analytics notifications
+await injectAnalyticsOverlay(page, {
+  position: 'top-left',
+  maxNotifications: 5,
+  autoDismissDelay: 3000
+});
+```
+
+### What Gets Intercepted
+
+The overlay hooks into multiple tracking methods:
+
+1. **Amplitude SDK**:
+```javascript
+// Automatically intercepted
+amplitude.track('User Signed Up', {
+  plan: 'premium',
+  source: 'landing_page'
+});
+```
+
+2. **Custom trackEvent**:
+```javascript
+// If __darwinTrackEvent is exposed
+window.__darwinTrackEvent('custom_event', { data: 'value' });
+```
+
+3. **Fetch API**:
+```javascript
+// POST requests to /api/events
+fetch('/api/events', {
+  method: 'POST',
+  body: JSON.stringify({
+    event: 'interaction',
+    details: { type: 'click' }
+  })
+});
+```
+
+### Notification Display
+
+The overlay shows:
+- **Event Name**: Bold, prominent display
+- **Key Properties**: Up to 3 properties with formatted values
+- **Timestamp**: Relative time since session start (MM:SS:SSS)
+- **Auto-dismiss**: Slides out after configured delay
+
+Properties are automatically filtered to hide internal fields:
+- `session_id`
+- `user_id`
+- `timestamp`
+- `page_name`
+- `scroll_position`
+
+## Session Management
+
+Darwin automatically manages analytics sessions throughout task execution.
+
+### Session Lifecycle
+
+1. **Session Start**: When agent begins task execution
+2. **Event Tracking**: During task execution
+3. **Session End**: When agent closes or task completes
+
+### Session Tracking Implementation
+
+```typescript
+// In BrowserAgent.execute()
+await page.evaluate((task: string) => {
+  if (typeof window !== 'undefined') {
+    // Store task for analytics
+    localStorage.setItem('darwin_task', task);
+    (window as any).__darwinTask = task;
+  }
+}, taskForAnalytics);
+```
+
+### Session End Event
+
+Darwin automatically sends a `session_ended` event when closing:
+
+```typescript
+// In BrowserAgent.close()
+await page.evaluate(async (task: string) => {
+  const sessionId = sessionStorage.getItem('analytics_session_id');
+  const userId = localStorage.getItem('analytics_user_id');
+  
+  if (window.__darwinTrackEvent) {
+    const sessionDuration = window.__darwinSessionStartTime 
+      ? Date.now() - window.__darwinSessionStartTime 
+      : undefined;
+    
+    await window.__darwinTrackEvent('session_ended', {
+      page_name: window.location.pathname,
+      session_duration: sessionDuration,
+      task: localStorage.getItem('darwin_task'),
+      task_name: localStorage.getItem('darwin_task')
+    });
+  }
+}, this.config.task);
+```
+
+## Amplitude Integration
+
+Darwin integrates seamlessly with Amplitude for production analytics.
+
+### Setup
+
+1. **Initialize Amplitude** in your application:
+
+```javascript
+// In your app's initialization
+import amplitude from 'amplitude-js';
+
+amplitude.getInstance().init('YOUR_API_KEY', null, {
+  includeUtm: true,
+  includeReferrer: true,
+  saveEvents: true
+});
+```
+
+2. **Track Events** using Amplitude's API:
+
+```javascript
+amplitude.track('Task Started', {
+  task_name: 'User Onboarding',
+  agent_model: 'gemini-3-flash-preview',
+  environment: 'production'
+});
+```
+
+3. **Analytics Overlay** automatically intercepts Amplitude calls:
+
+```typescript
+// In analytics-overlay.ts
+if ((window as any).amplitude) {
+  const originalAmplitudeTrack = (window as any).amplitude.track;
+  (window as any).amplitude.track = function(eventName: string, eventData?: any) {
+    // Show notification
+    if ((window as any).showAnalyticsNotification) {
+      (window as any).showAnalyticsNotification(eventName, eventData);
+    }
+    // Call original Amplitude track
+    return originalAmplitudeTrack.call(this, eventName, eventData);
+  };
+}
+```
+
+## Building an Analytics Dashboard
+
+Darwin includes utilities for building analytics dashboards.
+
+### Fetching Analytics Data
+
+```typescript
+// GET /api/analytics
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const taskId = searchParams.get('taskId');
+  
+  // Fetch events for a specific task
+  const events = await getEventsForTask(taskId);
+  
+  return Response.json({
+    events,
+    summary: generateSummary(events)
+  });
+}
+```
+
+### Analytics Snapshot
+
+Create snapshots for analysis:
+
+```typescript
+import { AnalyticsSnapshot, AnalyticsEvent } from 'darwin-sdk';
+
+function createSnapshot(events: AnalyticsEvent[]): AnalyticsSnapshot {
+  return {
+    events: events.map(event => ({
+      ...event,
+      captured_at: new Date().toISOString()
+    }))
+  };
+}
+```
+
+## Event Tracking Best Practices
+
+### 1. Use Consistent Event Names
+
+```typescript
+// Good: Clear, descriptive, snake_case
+trackEvent('form_submitted', { form_id: 'signup' });
+trackEvent('button_clicked', { button_id: 'cta' });
+trackEvent('page_viewed', { page_name: '/pricing' });
+
+// Bad: Inconsistent naming
+trackEvent('FormSubmit', { id: 'signup' });
+trackEvent('click_button', { btn: 'cta' });
+trackEvent('pageView', { page: '/pricing' });
+```
+
+### 2. Include Context Properties
+
+```typescript
+trackEvent('task_completed', {
+  task_name: 'User Onboarding',
+  duration_ms: 45000,
+  steps_taken: 12,
+  success: true,
+  agent_model: 'gemini-3-flash-preview',
+  page_name: window.location.pathname
+});
+```
+
+### 3. Track User Journey
+
+```typescript
+// Navigation events
+trackEvent('page_viewed', { page_name: '/home' });
+trackEvent('section_scrolled', { section: 'features' });
+trackEvent('link_clicked', { href: '/pricing' });
+
+// Interaction events
+trackEvent('form_focused', { field: 'email' });
+trackEvent('form_blurred', { field: 'email', valid: true });
+trackEvent('form_submitted', { fields_filled: 5 });
+```
+
+### 4. Measure Performance
+
+```typescript
+const startTime = Date.now();
+
+// ... perform task ...
+
+trackEvent('operation_completed', {
+  operation: 'data_processing',
+  duration_ms: Date.now() - startTime,
+  records_processed: 1000
+});
+```
+
+## Custom Analytics Implementation
+
+Build your own analytics tracking:
+
+```typescript
+export class CustomAnalytics {
+  private sessionId: string;
+  private events: AnalyticsEvent[] = [];
+
+  constructor() {
+    this.sessionId = this.generateSessionId();
+  }
+
+  track(eventName: string, properties: Record<string, any> = {}) {
+    const event: AnalyticsEvent = {
+      event: eventName,
+      session_id: this.sessionId,
+      timestamp: Date.now(),
+      page_name: window.location.pathname,
+      ...properties
+    };
+
+    this.events.push(event);
+    this.sendEvent(event);
+  }
+
+  private async sendEvent(event: AnalyticsEvent) {
+    try {
+      await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(event)
+      });
+    } catch (error) {
+      console.error('Failed to send analytics event:', error);
+    }
+  }
+
+  private generateSessionId(): string {
+    return `sess_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  getSnapshot(): AnalyticsSnapshot {
+    return { events: [...this.events] };
+  }
+}
+```
+
+## Debugging Analytics
+
+### Enable Analytics Overlay
+
+Visually verify events are being tracked:
+
+```typescript
+await injectAnalyticsOverlay(page, {
+  position: 'top-left',
+  maxNotifications: 10,  // Show more for debugging
+  autoDismissDelay: 5000 // Keep visible longer
+});
+```
+
+### Console Logging
+
+Log events to console:
+
+```typescript
+window.__darwinTrackEvent = function(event: string, properties: any) {
+  console.log('Analytics Event:', { event, ...properties });
+  // ... send to analytics service
+};
+```
+
+### Network Tab Monitoring
+
+Check POST requests to `/api/events` in browser DevTools to verify events are sent correctly.
+
+## Reference
+
+For complete implementation details:
+
+- **Analytics Types**: `~/workspace/source/packages/darwin-sdk/helpers/analytic-types.ts`
+- **Analytics Overlay**: `~/workspace/source/packages/darwin-sdk/core/analytics-overlay.ts`
+- **Browser Agent Integration**: `~/workspace/source/packages/darwin-sdk/core/browser-agent.ts`

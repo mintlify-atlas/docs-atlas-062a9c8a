@@ -1,0 +1,496 @@
+---
+title: Configuration
+description: Complete guide to Darwin's configuration options, environment variables, and settings
+---
+
+Darwin can be configured through JSON configuration files, environment variables, and command-line options. This guide covers all available configuration options.
+
+## Configuration File
+
+The primary way to configure Darwin is through a `darwin.config.json` file.
+
+### Creating a Config File
+
+Use the CLI to create a default configuration:
+
+```bash
+npx darwin init
+```
+
+This creates a `darwin.config.json` file in your current directory.
+
+### Configuration Structure
+
+Here's a complete example with all available options:
+
+```json darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button and fill out the registration form",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "apiKey": "your_browserbase_api_key",
+  "projectId": "your_browserbase_project_id",
+  "verbose": 1,
+  "systemPrompt": "Custom system prompt for the agent",
+  "thinkingFormat": "Keep thoughts concise and focused"
+}
+```
+
+## Configuration Options
+
+### Required Options
+
+<ParamField path="website" type="string" required>
+  The URL of the website to automate. Must be a valid HTTP or HTTPS URL.
+  
+  **Example:**
+  ```json
+  "website": "https://github.com"
+  ```
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  The task description for the agent to perform. Be specific and clear.
+  
+  **Example:**
+  ```json
+  "task": "Navigate to the pricing page and extract all plan details"
+  ```
+</ParamField>
+
+### Model Configuration
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  The AI model to use for browser automation.
+  
+  **Supported models:**
+  - `google/gemini-3-flash-preview` (recommended)
+  - `anthropic/claude-sonnet-4-5-20250929`
+  - `anthropic/claude-haiku-4-5-20251001`
+  - Any OpenRouter-compatible model
+  
+  **Example:**
+  ```json
+  "model": "anthropic/claude-sonnet-4-5-20250929"
+  ```
+</ParamField>
+
+### Execution Settings
+
+<ParamField path="maxSteps" type="number" default={20}>
+  Maximum number of steps the agent can take before stopping.
+  
+  **Guidelines:**
+  - Simple tasks (click, fill): 5-10 steps
+  - Medium tasks (navigation): 15-20 steps
+  - Complex tasks (workflows): 30+ steps
+  
+  **Example:**
+  ```json
+  "maxSteps": 30
+  ```
+</ParamField>
+
+<ParamField path="env" type="string" default="LOCAL">
+  Execution environment.
+  
+  **Options:**
+  - `LOCAL`: Run browser locally with visible window and cursor
+  - `BROWSERBASE`: Run in Browserbase cloud (headless)
+  
+  **Example:**
+  ```json
+  "env": "BROWSERBASE"
+  ```
+</ParamField>
+
+### Browserbase Configuration
+
+<ParamField path="apiKey" type="string">
+  Browserbase API key. Required when `env` is `BROWSERBASE`.
+  
+  Can also be set via `BROWSERBASE_API_KEY` environment variable.
+  
+  **Example:**
+  ```json
+  "apiKey": "bb_api_xxxxxxxxxxxxxx"
+  ```
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  Browserbase project ID. Required when `env` is `BROWSERBASE`.
+  
+  Can also be set via `BROWSERBASE_PROJECT_ID` environment variable.
+  
+  **Example:**
+  ```json
+  "projectId": "proj_xxxxxxxxxxxxxx"
+  ```
+</ParamField>
+
+### Logging and Debugging
+
+<ParamField path="verbose" type="number" default={1}>
+  Logging verbosity level.
+  
+  **Levels:**
+  - `0`: Silent (errors only)
+  - `1`: Info (recommended)
+  - `2`: Debug (detailed logs including Stagehand internals)
+  
+  **Example:**
+  ```json
+  "verbose": 2
+  ```
+</ParamField>
+
+### Advanced Options
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt to override the default agent behavior.
+  
+  Use this to customize how the agent thinks and acts.
+  
+  **Example:**
+  ```json
+  "systemPrompt": "You are a specialized e-commerce automation agent. Always verify product details before adding to cart."
+  ```
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Custom instructions for how the agent should format its thinking.
+  
+  **Example:**
+  ```json
+  "thinkingFormat": "Keep thoughts under 2 sentences. Focus on what you observe and why you're taking each action."
+  ```
+</ParamField>
+
+## Environment Variables
+
+Darwin reads API keys and configuration from environment variables.
+
+### Setting Environment Variables
+
+<Tabs>
+  <Tab title=".env File">
+    Create a `.env` file in your project root:
+    
+    ```bash .env
+    # Google AI (default model)
+    GOOGLE_GENERATIVE_AI_API_KEY=your_google_api_key
+    
+    # Browserbase (for cloud execution)
+    BROWSERBASE_API_KEY=your_browserbase_api_key
+    BROWSERBASE_PROJECT_ID=your_browserbase_project_id
+    
+    # Anthropic (for Claude models)
+    ANTHROPIC_API_KEY=your_anthropic_api_key
+    
+    # OpenAI (for GPT models)
+    OPENAI_API_KEY=your_openai_api_key
+    
+    # Debug mode
+    DEBUG=1
+    ```
+  </Tab>
+  
+  <Tab title="Shell Export">
+    Export variables in your shell:
+    
+    ```bash
+    export GOOGLE_GENERATIVE_AI_API_KEY="your_google_api_key"
+    export BROWSERBASE_API_KEY="your_browserbase_api_key"
+    export BROWSERBASE_PROJECT_ID="your_browserbase_project_id"
+    ```
+  </Tab>
+  
+  <Tab title="Runtime">
+    Set variables when running commands:
+    
+    ```bash
+    VERBOSE=2 npx darwin run
+    DEBUG=1 npx darwin run
+    ```
+  </Tab>
+</Tabs>
+
+### Required Environment Variables
+
+<AccordionGroup>
+  <Accordion title="For Google Models (Default)">
+    ```bash
+    GOOGLE_GENERATIVE_AI_API_KEY=your_api_key
+    # or
+    GEMINI_API_KEY=your_api_key
+    ```
+    
+    Get your API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+  </Accordion>
+  
+  <Accordion title="For Anthropic Models">
+    ```bash
+    ANTHROPIC_API_KEY=your_api_key
+    ```
+    
+    Get your API key from [Anthropic Console](https://console.anthropic.com/).
+  </Accordion>
+  
+  <Accordion title="For OpenAI Models">
+    ```bash
+    OPENAI_API_KEY=your_api_key
+    ```
+    
+    Get your API key from [OpenAI Platform](https://platform.openai.com/).
+  </Accordion>
+  
+  <Accordion title="For Browserbase">
+    ```bash
+    BROWSERBASE_API_KEY=your_api_key
+    BROWSERBASE_PROJECT_ID=your_project_id
+    ```
+    
+    Get credentials from [Browserbase Dashboard](https://browserbase.com/).
+  </Accordion>
+</AccordionGroup>
+
+### Optional Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|--------|
+| `DEBUG` | Enable debug output | `0` |
+| `DARWIN_API_URL` | Darwin API server URL | `http://localhost:3002` |
+| `NEXT_PUBLIC_DARWIN_API_URL` | Darwin API URL for browser | `http://localhost:3002` |
+
+## Command-Line Overrides
+
+All configuration options can be overridden via CLI flags:
+
+```bash
+npx darwin run \
+  --website "https://example.com" \
+  --task "Find the contact page" \
+  --model "google/gemini-3-flash-preview" \
+  --steps 25 \
+  --env LOCAL
+```
+
+**Priority order:**
+1. Command-line flags (highest priority)
+2. Configuration file
+3. Environment variables
+4. Default values (lowest priority)
+
+## Programmatic Configuration
+
+When using Darwin programmatically, pass configuration to the constructor:
+
+```typescript
+import { BrowserAgent } from "darwin-ui";
+
+const agent = new BrowserAgent({
+  website: "https://example.com",
+  task: "Complete checkout",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 20,
+  env: "LOCAL",
+  verbose: 1,
+  systemPrompt: "Custom behavior instructions",
+  onEvent: (type, data) => {
+    console.log(`Event: ${type}`, data);
+  },
+});
+```
+
+See the [Programmatic Usage](/guides/programmatic-usage) guide for more details.
+
+## Configuration Examples
+
+### Simple Local Task
+
+```json darwin.config.json
+{
+  "website": "https://github.com",
+  "task": "Find the pricing page",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 10,
+  "env": "LOCAL"
+}
+```
+
+### Browserbase Cloud Execution
+
+```json darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Scrape product catalog",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 50,
+  "env": "BROWSERBASE",
+  "apiKey": "bb_api_xxxxxxxxxxxxxx",
+  "projectId": "proj_xxxxxxxxxxxxxx"
+}
+```
+
+### Complex Task with Custom Prompt
+
+```json darwin.config.json
+{
+  "website": "https://shop.example.com",
+  "task": "Add 3 items to cart and proceed to checkout",
+  "model": "anthropic/claude-sonnet-4-5-20250929",
+  "maxSteps": 30,
+  "env": "LOCAL",
+  "verbose": 2,
+  "systemPrompt": "You are an e-commerce automation specialist. Before adding items to cart, always verify: 1) Product is in stock, 2) Price is displayed, 3) Add to cart button is visible. Think step-by-step and explain your reasoning.",
+  "thinkingFormat": "Use exactly 2 sentences per thought: 1) What you observe, 2) What you plan to do next."
+}
+```
+
+### Debug Mode Configuration
+
+```json darwin.config.json
+{
+  "website": "https://example.com",
+  "task": "Test checkout flow",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 2
+}
+```
+
+Run with:
+```bash
+DEBUG=1 npx darwin run
+```
+
+## Configuration Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use environment variables for secrets">
+    Never commit API keys to version control. Use `.env` files and add them to `.gitignore`:
+    
+    ```bash .env
+    GOOGLE_GENERATIVE_AI_API_KEY=your_secret_key
+    BROWSERBASE_API_KEY=your_secret_key
+    ```
+    
+    ```bash .gitignore
+    .env
+    .env.local
+    darwin.config.json
+    ```
+  </Accordion>
+  
+  <Accordion title="Start with low maxSteps">
+    Begin with a conservative `maxSteps` value (10-15) and increase if needed:
+    
+    ```json
+    {
+      "maxSteps": 10,
+      "task": "Find contact page"
+    }
+    ```
+    
+    This prevents runaway executions and saves API costs.
+  </Accordion>
+  
+  <Accordion title="Use descriptive task names">
+    Write clear, specific task descriptions:
+    
+    ✅ Good:
+    ```json
+    "task": "Navigate to Products > Category > T-Shirts and add the first blue t-shirt to cart"
+    ```
+    
+    ❌ Bad:
+    ```json
+    "task": "Buy something"
+    ```
+  </Accordion>
+  
+  <Accordion title="Test locally before Browserbase">
+    Always test with `env: "LOCAL"` first to see the browser and debug:
+    
+    ```json
+    {
+      "env": "LOCAL",
+      "verbose": 2
+    }
+    ```
+    
+    Then switch to `BROWSERBASE` for production.
+  </Accordion>
+</AccordionGroup>
+
+## Validating Configuration
+
+Darwin validates configuration on load. Common errors:
+
+<Warning>
+**Missing required fields**
+
+```
+Error: Config must include 'website' field
+Error: Config must include 'task' field
+```
+
+Solution: Add required fields to `darwin.config.json`
+</Warning>
+
+<Warning>
+**Invalid JSON**
+
+```
+Error: Invalid JSON in config file: darwin.config.json
+```
+
+Solution: Use a JSON validator or linter to fix syntax errors
+</Warning>
+
+<Warning>
+**Missing API keys**
+
+```
+Error: BROWSERBASE mode requires API key and project ID
+```
+
+Solution: Set `BROWSERBASE_API_KEY` and `BROWSERBASE_PROJECT_ID` environment variables
+</Warning>
+
+## Configuration Schema
+
+For TypeScript projects, Darwin exports configuration types:
+
+```typescript
+import type { DarwinConfig, BrowserAgentConfig } from "darwin-ui";
+
+const config: DarwinConfig = {
+  website: "https://example.com",
+  task: "Find pricing",
+  model: "google/gemini-3-flash-preview",
+  maxSteps: 20,
+  env: "LOCAL",
+  verbose: 1,
+};
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="CLI Usage" icon="terminal" href="/guides/cli-usage">
+    Learn how to use Darwin from the command line
+  </Card>
+  <Card title="Programmatic Usage" icon="code" href="/guides/programmatic-usage">
+    Use Darwin in your TypeScript/JavaScript code
+  </Card>
+  <Card title="Dashboard" icon="chart-line" href="/guides/dashboard">
+    Monitor tasks in the web dashboard
+  </Card>
+  <Card title="API Server" icon="server" href="/guides/api-server">
+    Start the REST API server
+  </Card>
+</CardGroup>

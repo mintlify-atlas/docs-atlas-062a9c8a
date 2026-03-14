@@ -1,0 +1,707 @@
+---
+title: API Server
+description: Start and use Darwin's Express REST API server for remote browser automation
+---
+
+Darwin includes an Express.js API server that allows you to run browser automation tasks remotely via HTTP requests. The API supports both synchronous and asynchronous execution with real-time log streaming.
+
+## Overview
+
+The Darwin API server provides:
+
+- REST endpoints for running automation tasks
+- Asynchronous task execution with session management
+- Real-time log streaming via Server-Sent Events (SSE)
+- Evolution pipeline API
+- Session management and metrics
+
+**Default Port:** `3002`
+
+## Starting the API Server
+
+### Programmatic Start
+
+```typescript
+import { startDarwin } from "darwin-ui/core/main";
+
+startDarwin();
+```
+
+This starts the Express server on port 3002.
+
+### From Built Package
+
+```bash
+cd packages/darwin-sdk
+npm run build
+node dist/core/main.js
+```
+
+### Expected Output
+
+```bash
+✓ Darwin Core API listening on port 3002
+  Dashboard should be running on http://localhost:3001
+```
+
+<Note>
+The API server runs independently from the CLI and dashboard.
+</Note>
+
+## API Endpoints
+
+### GET /api/status
+
+Check if the API server is running.
+
+**Request:**
+```bash
+curl http://localhost:3002/api/status
+```
+
+**Response:**
+```json
+{
+  "status": "ready",
+  "service": "Darwin Browser Agent API"
+}
+```
+
+### GET /api/config
+
+Get the current Darwin configuration from `darwin.config.json`.
+
+**Request:**
+```bash
+curl http://localhost:3002/api/config
+```
+
+**Response:**
+```json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+**Error Response (404):**
+```json
+{
+  "error": "Config file not found: darwin.config.json"
+}
+```
+
+### POST /api/run
+
+Run a browser agent task asynchronously. Returns immediately with a session ID.
+
+**Request:**
+```bash
+curl -X POST http://localhost:3002/api/run \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://github.com",
+    "task": "Find the pricing page",
+    "model": "google/gemini-3-flash-preview",
+    "maxSteps": 15
+  }'
+```
+
+**Request Body:**
+
+<ParamField body="website" type="string" required>
+  The URL of the website to automate
+</ParamField>
+
+<ParamField body="task" type="string" required>
+  The task description for the agent
+</ParamField>
+
+<ParamField body="model" type="string">
+  AI model to use (default: `google/gemini-3-flash-preview`)
+</ParamField>
+
+<ParamField body="maxSteps" type="number">
+  Maximum steps (default: 20)
+</ParamField>
+
+<ParamField body="env" type="string">
+  Environment: `LOCAL` or `BROWSERBASE` (default: `LOCAL`)
+</ParamField>
+
+<ParamField body="apiKey" type="string">
+  Browserbase API key (required if env is `BROWSERBASE`)
+</ParamField>
+
+<ParamField body="projectId" type="string">
+  Browserbase project ID (required if env is `BROWSERBASE`)
+</ParamField>
+
+<ParamField body="systemPrompt" type="string">
+  Custom system prompt
+</ParamField>
+
+<ParamField body="thinkingFormat" type="string">
+  Custom thinking format instructions
+</ParamField>
+
+**Response (200):**
+```json
+{
+  "sessionId": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+  "status": "started",
+  "message": "Browser agent task started",
+  "config": {
+    "website": "https://github.com",
+    "task": "Find the pricing page"
+  }
+}
+```
+
+**Error Response (400):**
+```json
+{
+  "error": "Both 'website' and 'task' are required"
+}
+```
+
+### POST /api/run-sync
+
+Run a browser agent task synchronously. Waits for completion before returning.
+
+**Request:**
+```bash
+curl -X POST http://localhost:3002/api/run-sync \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://example.com",
+    "task": "Find contact page",
+    "maxSteps": 10
+  }'
+```
+
+**Request Body:** Same as `/api/run`
+
+**Response (200):**
+```json
+{
+  "status": "completed",
+  "success": true,
+  "thoughtCount": 12,
+  "thoughts": [
+    {
+      "step": 1,
+      "text": "I see the homepage navigation menu",
+      "timestamp": "2026-03-14T10:30:00.000Z",
+      "source": "stream"
+    }
+  ]
+}
+```
+
+<Warning>
+Synchronous execution can take several minutes for complex tasks. Use `/api/run` with streaming for better UX.
+</Warning>
+
+### GET /api/stream/:sessionId
+
+Stream real-time logs for an active session using Server-Sent Events (SSE).
+
+**Request:**
+```bash
+curl -N http://localhost:3002/api/stream/a1b2c3d4-5678-90ab-cdef-1234567890ab
+```
+
+**Response:** Stream of events
+
+```
+event: status
+data: {"status":"running","sessionId":"a1b2c3d4","message":"Status: running"}
+
+event: think
+data: {"message":"I see a navigation menu","timestamp":"2026-03-14T10:30:00.000Z"}
+
+event: action
+data: {"message":"click","data":{"toolName":"click"},"timestamp":"2026-03-14T10:30:01.000Z"}
+
+event: result
+data: {"success":true,"message":"Task completed successfully"}
+```
+
+**Event Types:**
+
+<ResponseField name="status" type="event">
+  Session status changes (initializing, running, completed, error)
+</ResponseField>
+
+<ResponseField name="think" type="event">
+  Agent thinking steps and reasoning
+</ResponseField>
+
+<ResponseField name="action" type="event">
+  Agent actions (click, scroll, fill, etc.)
+</ResponseField>
+
+<ResponseField name="result" type="event">
+  Final execution result
+</ResponseField>
+
+<ResponseField name="error" type="event">
+  Error messages
+</ResponseField>
+
+<ResponseField name="changes" type="event">
+  Code changes from evolution pipeline
+</ResponseField>
+
+**Error Response (404):**
+```json
+{
+  "error": "Session not found"
+}
+```
+
+### GET /api/session/:sessionId
+
+Get detailed information about a session.
+
+**Request:**
+```bash
+curl http://localhost:3002/api/session/a1b2c3d4-5678-90ab-cdef-1234567890ab
+```
+
+**Response (200):**
+```json
+{
+  "id": "a1b2c3d4-5678-90ab-cdef-1234567890ab",
+  "status": "completed",
+  "config": {
+    "website": "https://github.com",
+    "task": "Find the pricing page",
+    "maxSteps": 15
+  },
+  "steps": 8,
+  "maxSteps": 15,
+  "result": {
+    "success": true,
+    "message": "Task completed successfully"
+  },
+  "createdAt": "2026-03-14T10:30:00.000Z",
+  "completedAt": "2026-03-14T10:32:15.000Z",
+  "logsCount": 25,
+  "isEvolution": false,
+  "changes": []
+}
+```
+
+### GET /api/sessions
+
+Get all active and completed sessions.
+
+**Request:**
+```bash
+curl http://localhost:3002/api/sessions
+```
+
+**Response (200):**
+```json
+[
+  {
+    "id": "a1b2c3d4",
+    "status": "completed",
+    "config": {
+      "website": "https://github.com",
+      "task": "Find pricing"
+    },
+    "createdAt": "2026-03-14T10:30:00.000Z"
+  },
+  {
+    "id": "b2c3d4e5",
+    "status": "running",
+    "config": {
+      "website": "https://example.com",
+      "task": "Contact form"
+    },
+    "createdAt": "2026-03-14T10:35:00.000Z"
+  }
+]
+```
+
+### GET /api/metrics
+
+Get aggregated metrics across all sessions.
+
+**Request:**
+```bash
+curl http://localhost:3002/api/metrics
+```
+
+**Response (200):**
+```json
+{
+  "totalAgents": 42,
+  "agentsTrend": 0,
+  "activeSessions": 3,
+  "sessionsTrend": 0,
+  "successRate": 85,
+  "successTrend": 0,
+  "tasksCompleted": 36,
+  "tasksTrend": 0
+}
+```
+
+### POST /api/evolve
+
+Run the full evolution pipeline: agent → analyze → evolve code.
+
+**Request:**
+```bash
+curl -X POST http://localhost:3002/api/evolve \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://localhost:3000",
+    "task": "Complete signup flow",
+    "targetAppPath": "/path/to/demo-app",
+    "maxSteps": 20
+  }'
+```
+
+**Request Body:** Same as `/api/run` plus:
+
+<ParamField body="targetAppPath" type="string">
+  Path to the app codebase to evolve (default: `../../demo-app`)
+</ParamField>
+
+**Response (200):**
+```json
+{
+  "sessionId": "c3d4e5f6-7890-12ab-cdef-3456789012cd",
+  "status": "started",
+  "message": "Evolution pipeline started",
+  "config": {
+    "website": "https://localhost:3000",
+    "task": "Complete signup flow",
+    "targetAppPath": "/path/to/demo-app"
+  }
+}
+```
+
+<Note>
+Use `/api/stream/:sessionId` to monitor evolution pipeline progress in real-time.
+</Note>
+
+## Usage Examples
+
+### JavaScript/Node.js
+
+<CodeGroup>
+```javascript Fetch API
+const response = await fetch("http://localhost:3002/api/run", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    website: "https://github.com",
+    task: "Find the pricing page",
+    maxSteps: 15,
+  }),
+});
+
+const { sessionId } = await response.json();
+console.log("Session started:", sessionId);
+
+// Stream logs
+const streamUrl = `http://localhost:3002/api/stream/${sessionId}`;
+const eventSource = new EventSource(streamUrl);
+
+eventSource.addEventListener("think", (e) => {
+  const data = JSON.parse(e.data);
+  console.log("💭", data.message);
+});
+
+eventSource.addEventListener("result", (e) => {
+  const data = JSON.parse(e.data);
+  console.log("✓", data.message);
+  eventSource.close();
+});
+```
+
+```javascript Axios
+const axios = require("axios");
+
+// Start task
+const { data } = await axios.post("http://localhost:3002/api/run", {
+  website: "https://example.com",
+  task: "Find contact page",
+});
+
+console.log("Session ID:", data.sessionId);
+
+// Get session status
+const session = await axios.get(
+  `http://localhost:3002/api/session/${data.sessionId}`
+);
+console.log("Status:", session.data.status);
+```
+</CodeGroup>
+
+### Python
+
+<CodeGroup>
+```python Requests
+import requests
+import json
+
+# Start task
+response = requests.post(
+    "http://localhost:3002/api/run",
+    json={
+        "website": "https://github.com",
+        "task": "Find pricing page",
+        "maxSteps": 15
+    }
+)
+
+session_id = response.json()["sessionId"]
+print(f"Session started: {session_id}")
+
+# Stream logs
+import sseclient
+
+url = f"http://localhost:3002/api/stream/{session_id}"
+response = requests.get(url, stream=True)
+client = sseclient.SSEClient(response)
+
+for event in client.events():
+    data = json.loads(event.data)
+    print(f"{event.event}: {data}")
+```
+
+```python HTTPX
+import httpx
+import asyncio
+
+async def run_task():
+    async with httpx.AsyncClient() as client:
+        # Start task
+        response = await client.post(
+            "http://localhost:3002/api/run",
+            json={
+                "website": "https://example.com",
+                "task": "Find contact page"
+            }
+        )
+        
+        session_id = response.json()["sessionId"]
+        print(f"Session: {session_id}")
+        
+        # Poll for completion
+        while True:
+            session = await client.get(
+                f"http://localhost:3002/api/session/{session_id}"
+            )
+            status = session.json()["status"]
+            print(f"Status: {status}")
+            
+            if status in ["completed", "error"]:
+                break
+            
+            await asyncio.sleep(2)
+
+asyncio.run(run_task())
+```
+</CodeGroup>
+
+### cURL
+
+```bash
+# Start task
+curl -X POST http://localhost:3002/api/run \
+  -H "Content-Type: application/json" \
+  -d '{
+    "website": "https://github.com",
+    "task": "Find pricing page",
+    "maxSteps": 15
+  }'
+
+# Get session status
+curl http://localhost:3002/api/session/SESSION_ID
+
+# Stream logs
+curl -N http://localhost:3002/api/stream/SESSION_ID
+
+# Get all sessions
+curl http://localhost:3002/api/sessions
+
+# Get metrics
+curl http://localhost:3002/api/metrics
+```
+
+## CORS Configuration
+
+The API server enables CORS by default, allowing requests from any origin:
+
+```typescript
+import cors from "cors";
+
+app.use(cors());
+```
+
+### Custom CORS
+
+To restrict origins, modify `packages/darwin-sdk/core/main.ts`:
+
+```typescript
+app.use(
+  cors({
+    origin: ["http://localhost:3001", "https://yourdomain.com"],
+    credentials: true,
+  })
+);
+```
+
+## Session Management
+
+Sessions are managed in-memory by the `sessionManager`:
+
+### Session Lifecycle
+
+<Steps>
+  <Step title="Created">
+    Session created with `createSession(config)`
+  </Step>
+  <Step title="Initializing">
+    Browser agent is being initialized
+  </Step>
+  <Step title="Running">
+    Agent is executing the task
+  </Step>
+  <Step title="Completed">
+    Task finished successfully
+  </Step>
+  <Step title="Error">
+    Task failed with an error
+  </Step>
+</Steps>
+
+### Session Data
+
+Each session stores:
+
+- **ID**: Unique session identifier (UUID)
+- **Status**: Current execution status
+- **Config**: Agent configuration
+- **Logs**: Array of log entries with timestamps
+- **Result**: Final execution result (if completed)
+- **Error**: Error message (if failed)
+- **Steps**: Number of steps taken
+- **Created/Completed times**
+- **Evolution data**: For evolution pipeline sessions
+
+<Warning>
+Sessions are stored in-memory and will be lost when the server restarts.
+</Warning>
+
+## Error Handling
+
+All endpoints return appropriate HTTP status codes:
+
+| Status | Meaning |
+|--------|--------|
+| `200` | Success |
+| `400` | Bad request (missing required fields) |
+| `404` | Resource not found (session, config) |
+| `500` | Server error |
+
+### Error Response Format
+
+```json
+{
+  "error": "Error message description"
+}
+```
+
+## Environment Variables
+
+The API server reads configuration from environment variables:
+
+```bash .env
+# Model API Keys
+GOOGLE_GENERATIVE_AI_API_KEY=your_api_key
+ANTHROPIC_API_KEY=your_api_key
+OPENAI_API_KEY=your_api_key
+
+# Browserbase (optional)
+BROWERBASE_API_KEY=your_api_key
+BROWERBASE_PROJECT_ID=your_project_id
+```
+
+## Deployment
+
+### Docker
+
+```dockerfile Dockerfile
+FROM node:18-alpine
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+RUN npm run build
+
+EXPOSE 3002
+
+CMD ["node", "dist/core/main.js"]
+```
+
+```bash
+docker build -t darwin-api .
+docker run -p 3002:3002 -e GOOGLE_GENERATIVE_AI_API_KEY=your_key darwin-api
+```
+
+### PM2
+
+```javascript ecosystem.config.js
+module.exports = {
+  apps: [
+    {
+      name: "darwin-api",
+      script: "dist/core/main.js",
+      instances: 1,
+      env: {
+        NODE_ENV: "production",
+        PORT: 3002,
+      },
+    },
+  ],
+};
+```
+
+```bash
+pm2 start ecosystem.config.js
+pm2 logs darwin-api
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Dashboard" icon="chart-line" href="/guides/dashboard">
+    Monitor tasks in the web dashboard
+  </Card>
+  <Card title="CLI Usage" icon="terminal" href="/guides/cli-usage">
+    Use Darwin from the command line
+  </Card>
+  <Card title="Programmatic Usage" icon="code" href="/guides/programmatic-usage">
+    Use Darwin in your code
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Configure Darwin settings
+  </Card>
+</CardGroup>

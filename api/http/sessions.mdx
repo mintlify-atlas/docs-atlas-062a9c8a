@@ -1,0 +1,497 @@
+---
+title: "Session Management"
+description: "Track and monitor browser agent sessions"
+---
+
+## GET /api/session/:sessionId
+
+Retrieves detailed information about a specific agent session.
+
+### Endpoint
+
+```
+GET /api/session/:sessionId
+```
+
+### Path Parameters
+
+<ParamField path="sessionId" type="string" required>
+  Unique session identifier returned from `/api/run` or `/api/evolve`
+</ParamField>
+
+### Example Request
+
+```bash
+curl http://localhost:3002/api/session/session-1710432123456-abc123def
+```
+
+### Response
+
+<ResponseField name="id" type="string">
+  Session identifier
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current session status. Values: `initializing`, `running`, `completed`, `error`, `cancelled`
+</ResponseField>
+
+<ResponseField name="config" type="object">
+  Configuration used for this session
+  
+  <ResponseField name="config.website" type="string">
+    Target website URL
+  </ResponseField>
+  
+  <ResponseField name="config.task" type="string">
+    Task description
+  </ResponseField>
+  
+  <ResponseField name="config.maxSteps" type="number">
+    Maximum allowed steps
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="steps" type="number">
+  Number of steps executed so far
+</ResponseField>
+
+<ResponseField name="maxSteps" type="number">
+  Maximum steps configured for this session
+</ResponseField>
+
+<ResponseField name="result" type="object" optional>
+  Task result (only present when completed)
+  
+  <ResponseField name="result.success" type="boolean">
+    Whether the task completed successfully
+  </ResponseField>
+  
+  <ResponseField name="result.message" type="string">
+    Result message or summary
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="error" type="string" optional>
+  Error message (only present if status is `error`)
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 timestamp when session was created
+</ResponseField>
+
+<ResponseField name="completedAt" type="string" optional>
+  ISO 8601 timestamp when session completed (if applicable)
+</ResponseField>
+
+<ResponseField name="logsCount" type="number">
+  Total number of log entries for this session
+</ResponseField>
+
+<ResponseField name="isEvolution" type="boolean">
+  Whether this is an evolution pipeline session
+</ResponseField>
+
+<ResponseField name="changes" type="array">
+  Code changes generated during evolution (empty for regular sessions)
+  
+  <ResponseField name="changes[].id" type="string">
+    Unique change identifier
+  </ResponseField>
+  
+  <ResponseField name="changes[].component" type="string">
+    Component name that was changed
+  </ResponseField>
+  
+  <ResponseField name="changes[].description" type="string">
+    Brief description of the change
+  </ResponseField>
+  
+  <ResponseField name="changes[].type" type="string">
+    Type of change: `added`, `modified`, or `removed`
+  </ResponseField>
+  
+  <ResponseField name="changes[].file" type="string">
+    File path that was changed
+  </ResponseField>
+  
+  <ResponseField name="changes[].explanation" type="string">
+    Detailed explanation of why the change was made
+  </ResponseField>
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "id": "session-1710432123456-abc123def",
+  "status": "completed",
+  "config": {
+    "website": "https://example.com",
+    "task": "Find pricing information",
+    "maxSteps": 10
+  },
+  "steps": 7,
+  "maxSteps": 10,
+  "result": {
+    "success": true,
+    "message": "Successfully found pricing page with 3 tiers"
+  },
+  "createdAt": "2026-03-14T10:30:00.000Z",
+  "completedAt": "2026-03-14T10:31:45.000Z",
+  "logsCount": 42,
+  "isEvolution": false,
+  "changes": []
+}
+```
+
+### Error Responses
+
+**404 Not Found** - Session does not exist:
+
+```json
+{
+  "error": "Session not found"
+}
+```
+
+---
+
+## GET /api/sessions
+
+Retrieves a list of all agent sessions, sorted by creation date (newest first).
+
+### Endpoint
+
+```
+GET /api/sessions
+```
+
+### Example Request
+
+```bash
+curl http://localhost:3002/api/sessions
+```
+
+### Response
+
+Returns an array of session summary objects:
+
+<ResponseField name="sessions" type="array">
+  Array of session objects
+  
+  <ResponseField name="sessions[].id" type="string">
+    Session identifier
+  </ResponseField>
+  
+  <ResponseField name="sessions[].agentName" type="string">
+    Agent name (always "Browser Agent")
+  </ResponseField>
+  
+  <ResponseField name="sessions[].task" type="string">
+    Task description
+  </ResponseField>
+  
+  <ResponseField name="sessions[].status" type="string">
+    Current status
+  </ResponseField>
+  
+  <ResponseField name="sessions[].duration" type="string">
+    Duration in seconds (e.g., "45s") or "-" if not started
+  </ResponseField>
+  
+  <ResponseField name="sessions[].steps" type="number">
+    Number of steps executed
+  </ResponseField>
+  
+  <ResponseField name="sessions[].maxSteps" type="number">
+    Maximum steps configured
+  </ResponseField>
+  
+  <ResponseField name="sessions[].startedAt" type="string">
+    ISO 8601 timestamp when session started
+  </ResponseField>
+  
+  <ResponseField name="sessions[].result" type="object" optional>
+    Task result if completed
+  </ResponseField>
+  
+  <ResponseField name="sessions[].error" type="string" optional>
+    Error message if failed
+  </ResponseField>
+</ResponseField>
+
+### Example Response
+
+```json
+[
+  {
+    "id": "session-1710432456789-xyz789",
+    "agentName": "Browser Agent",
+    "task": "Test checkout flow",
+    "status": "running",
+    "duration": "23s",
+    "steps": 5,
+    "maxSteps": 15,
+    "startedAt": "2026-03-14T11:00:00.000Z"
+  },
+  {
+    "id": "session-1710432123456-abc123",
+    "agentName": "Browser Agent",
+    "task": "Find pricing information",
+    "status": "completed",
+    "duration": "105s",
+    "steps": 7,
+    "maxSteps": 10,
+    "startedAt": "2026-03-14T10:30:00.000Z",
+    "result": {
+      "success": true,
+      "message": "Successfully found pricing page"
+    }
+  }
+]
+```
+
+### Error Responses
+
+**500 Internal Server Error**:
+
+```json
+{
+  "error": "Error message"
+}
+```
+
+---
+
+## GET /api/stream/:sessionId
+
+Streams real-time logs and events from an agent session using Server-Sent Events (SSE).
+
+### Endpoint
+
+```
+GET /api/stream/:sessionId
+```
+
+### Path Parameters
+
+<ParamField path="sessionId" type="string" required>
+  Session identifier to stream logs from
+</ParamField>
+
+### Example Request
+
+```bash
+curl -N http://localhost:3002/api/stream/session-1710432123456-abc123def
+```
+
+### Response Headers
+
+```
+Content-Type: text/event-stream
+Cache-Control: no-cache
+Connection: keep-alive
+X-Accel-Buffering: no
+```
+
+### Event Types
+
+The stream sends Server-Sent Events with different event types:
+
+#### `status` Event
+
+Sent when session status changes:
+
+```
+event: status
+data: {"status":"running","sessionId":"session-123","message":"Status changed to: running"}
+```
+
+#### `think` Event
+
+Sent when agent has a thought:
+
+```
+event: think
+data: {"message":"I need to click the login button","timestamp":"2026-03-14T10:30:15.123Z"}
+```
+
+#### `action` Event
+
+Sent when agent performs an action:
+
+```
+event: action
+data: {"message":"click","data":{"selector":".login-btn"},"timestamp":"2026-03-14T10:30:15.456Z"}
+```
+
+#### `log` Event
+
+General log messages:
+
+```
+event: log
+data: {"message":"Agent initialized successfully","timestamp":"2026-03-14T10:30:10.000Z"}
+```
+
+#### `error` Event
+
+Error messages:
+
+```
+event: error
+data: {"message":"Element not found: .submit-button","timestamp":"2026-03-14T10:30:20.000Z"}
+```
+
+#### `result` Event
+
+Sent when session completes:
+
+```
+event: result
+data: {"success":true,"message":"Task completed successfully"}
+```
+
+#### `changes` Event
+
+Sent when code changes are generated (evolution sessions only):
+
+```
+event: changes
+data: {"changes":[{"id":"1","component":"LoginForm","type":"modified","file":"src/components/LoginForm.tsx","description":"Added error handling","explanation":"..."}]}
+```
+
+### JavaScript Client Example
+
+```javascript
+const eventSource = new EventSource('http://localhost:3002/api/stream/session-123');
+
+eventSource.addEventListener('status', (e) => {
+  const data = JSON.parse(e.data);
+  console.log('Status:', data.status);
+});
+
+eventSource.addEventListener('think', (e) => {
+  const data = JSON.parse(e.data);
+  console.log('Agent thinking:', data.message);
+});
+
+eventSource.addEventListener('action', (e) => {
+  const data = JSON.parse(e.data);
+  console.log('Agent action:', data.message);
+});
+
+eventSource.addEventListener('result', (e) => {
+  const data = JSON.parse(e.data);
+  console.log('Result:', data);
+  eventSource.close(); // Connection closes automatically after result
+});
+
+eventSource.addEventListener('error', (e) => {
+  const data = JSON.parse(e.data);
+  console.error('Error:', data.message);
+});
+```
+
+### Error Responses
+
+**404 Not Found** - Session does not exist:
+
+```json
+{
+  "error": "Session not found"
+}
+```
+
+---
+
+## GET /api/metrics
+
+Retrieves aggregated metrics across all sessions.
+
+### Endpoint
+
+```
+GET /api/metrics
+```
+
+### Example Request
+
+```bash
+curl http://localhost:3002/api/metrics
+```
+
+### Response
+
+<ResponseField name="totalAgents" type="number">
+  Total number of agent sessions ever created
+</ResponseField>
+
+<ResponseField name="agentsTrend" type="number">
+  Trend indicator (currently always 0)
+</ResponseField>
+
+<ResponseField name="activeSessions" type="number">
+  Number of currently running or initializing sessions
+</ResponseField>
+
+<ResponseField name="sessionsTrend" type="number">
+  Trend indicator (currently always 0)
+</ResponseField>
+
+<ResponseField name="successRate" type="number">
+  Percentage of sessions that completed successfully (0-100)
+</ResponseField>
+
+<ResponseField name="successTrend" type="number">
+  Trend indicator (currently always 0)
+</ResponseField>
+
+<ResponseField name="tasksCompleted" type="number">
+  Total number of completed tasks
+</ResponseField>
+
+<ResponseField name="tasksTrend" type="number">
+  Trend indicator (currently always 0)
+</ResponseField>
+
+### Example Response
+
+```json
+{
+  "totalAgents": 47,
+  "agentsTrend": 0,
+  "activeSessions": 3,
+  "sessionsTrend": 0,
+  "successRate": 87,
+  "successTrend": 0,
+  "tasksCompleted": 41,
+  "tasksTrend": 0
+}
+```
+
+## Implementation Details
+
+### Session Manager
+
+All session endpoints interact with the `sessionManager` singleton from `agent-sessions.ts`:
+
+```typescript
+import { sessionManager } from "./agent-sessions";
+
+// Get session
+const session = sessionManager.getSession(sessionId);
+
+// Update status
+sessionManager.updateSessionStatus(sessionId, "running");
+
+// Add log
+sessionManager.addLog(sessionId, "think", "Analyzing page structure");
+
+// Set result
+sessionManager.setSessionResult(sessionId, result);
+```
+
+### Session Cleanup
+
+Completed or errored sessions older than 1 hour are automatically cleaned up every 30 minutes (from `agent-sessions.ts:324-329`).

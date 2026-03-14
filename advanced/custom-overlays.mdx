@@ -1,0 +1,336 @@
+---
+title: Custom Overlays
+description: Create visual overlays to enhance browser automation feedback and debugging
+---
+
+Darwin provides a powerful overlay system that injects visual components into browser pages during task execution. These overlays provide real-time feedback about task progress, analytics events, and agent reasoning.
+
+## Built-in Overlays
+
+Darwin includes three production-ready overlays that you can use out of the box:
+
+### Timer Overlay
+
+The timer overlay displays elapsed time during task execution, helping you track performance and identify bottlenecks.
+
+```typescript
+import { injectTimerOverlay, stopTimerOverlay } from 'darwin-sdk';
+
+const page = await browser.newPage();
+
+// Inject timer with custom options
+await injectTimerOverlay(page, {
+  position: 'top-right',
+  color: '#00ff00',
+  backgroundColor: 'rgba(0, 0, 0, 0.85)',
+  fontSize: 16
+});
+
+// Execute your task...
+
+// Stop the timer (keeps it visible with final time)
+await stopTimerOverlay(page);
+```
+
+**Configuration Options:**
+
+- `position`: `'top-right' | 'top-left' | 'bottom-right' | 'bottom-left'` (default: `'top-right'`)
+- `color`: Timer text color (default: `'#00ff00'`)
+- `backgroundColor`: Overlay background (default: `'rgba(0, 0, 0, 0.85)'`)
+- `fontSize`: Text size in pixels (default: `16`)
+
+### Analytics Overlay
+
+The analytics overlay shows real-time notifications when analytics events are tracked, making it easy to verify your instrumentation.
+
+```typescript
+import { injectAnalyticsOverlay } from 'darwin-sdk';
+
+// Inject analytics notifications
+await injectAnalyticsOverlay(page, {
+  position: 'top-left',
+  maxNotifications: 5,
+  autoDismissDelay: 3000
+});
+```
+
+The overlay automatically intercepts:
+- Amplitude `track()` calls
+- Custom `trackEvent()` function calls
+- POST requests to `/api/events` endpoints
+
+**Configuration Options:**
+
+- `position`: Notification position (default: `'top-left'`)
+- `maxNotifications`: Maximum visible notifications (default: `5`)
+- `autoDismissDelay`: Auto-dismiss time in ms (default: `3000`)
+
+### Reasoning Overlay
+
+The reasoning overlay displays the agent's thought process in real-time as subtitles at the bottom of the page.
+
+```typescript
+import { 
+  injectReasoningOverlay, 
+  updateReasoningText 
+} from 'darwin-sdk';
+
+// Inject reasoning display
+await injectReasoningOverlay(page, {
+  position: 'bottom-center',
+  maxWidth: 800,
+  fontSize: 16,
+  maxLines: 3
+});
+
+// Update reasoning text
+await updateReasoningText(page, 'Looking for the login button...');
+```
+
+**Configuration Options:**
+
+- `position`: `'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-center'`
+- `maxWidth`: Maximum width in pixels (default: `800`)
+- `fontSize`: Text size in pixels (default: `16`)
+- `lineHeight`: Line height multiplier (default: `1.5`)
+- `backgroundColor`: Overlay background (default: `'rgba(255, 255, 255, 0.1)'`)
+- `textColor`: Text color (default: `'#000000'`)
+- `maxLines`: Maximum lines to display (default: `3`)
+- `fadeDuration`: Fade animation duration in ms (default: `150`)
+
+## Creating Custom Overlays
+
+You can create your own overlays by following the same pattern used in Darwin's built-in overlays.
+
+### Overlay Architecture
+
+All overlays follow a consistent structure:
+
+1. **Options Interface**: Define configuration options with defaults
+2. **HTML/CSS Generator**: Create the overlay markup and styles
+3. **Injection Function**: Inject the overlay into the page using `page.evaluate()`
+4. **Update Functions**: Provide methods to update overlay state
+5. **Cleanup Function**: Remove the overlay when done
+
+### Example: Status Indicator Overlay
+
+Here's how to create a custom status indicator overlay:
+
+```typescript
+// 1. Define options interface
+export interface StatusOverlayOptions {
+  position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+  color?: string;
+}
+
+const DEFAULT_OPTIONS: Required<StatusOverlayOptions> = {
+  position: 'top-right',
+  color: '#4CAF50',
+};
+
+// 2. Generate HTML/CSS
+function generateStatusHTML(options: Required<StatusOverlayOptions>): string {
+  const positionStyles = getPositionStyles(options.position);
+  
+  return `
+    <div id="custom-status-overlay" style="
+      position: fixed;
+      ${positionStyles}
+      background: rgba(0, 0, 0, 0.9);
+      color: ${options.color};
+      padding: 16px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 14px;
+      z-index: 999999;
+      backdrop-filter: blur(10px);
+    ">
+      <div id="status-text">Initializing...</div>
+    </div>
+    <style>
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+      #custom-status-overlay {
+        animation: pulse 2s infinite;
+      }
+    </style>
+  `;
+}
+
+// 3. Injection function
+export async function injectStatusOverlay(
+  page: any,
+  options: StatusOverlayOptions = {}
+): Promise<void> {
+  const mergedOptions = { ...DEFAULT_OPTIONS, ...options };
+
+  await page.evaluate((html: string) => {
+    // Remove existing overlay
+    const existing = document.getElementById('custom-status-overlay');
+    if (existing) existing.remove();
+
+    // Create and inject overlay
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+
+    // Expose update function
+    (window as any).updateStatus = function(status: string) {
+      const textEl = document.getElementById('status-text');
+      if (textEl) textEl.textContent = status;
+    };
+  }, generateStatusHTML(mergedOptions));
+}
+
+// 4. Update function
+export async function updateStatus(
+  page: any,
+  status: string
+): Promise<void> {
+  await page.evaluate((text: string) => {
+    if ((window as any).updateStatus) {
+      (window as any).updateStatus(text);
+    }
+  }, status);
+}
+
+// 5. Cleanup function
+export async function removeStatusOverlay(page: any): Promise<void> {
+  await page.evaluate(() => {
+    const overlay = document.getElementById('custom-status-overlay');
+    if (overlay) overlay.remove();
+    delete (window as any).updateStatus;
+  });
+}
+```
+
+### Using Your Custom Overlay
+
+```typescript
+import { injectStatusOverlay, updateStatus } from './custom-overlays';
+
+const agent = new BrowserAgent(config);
+await agent.init();
+
+const page = agent.stagehand.context.pages()[0];
+
+// Inject your custom overlay
+await injectStatusOverlay(page, {
+  position: 'bottom-right',
+  color: '#FF5722'
+});
+
+// Update status during task execution
+await updateStatus(page, 'Processing form data...');
+await updateStatus(page, 'Submitting...');
+await updateStatus(page, 'Complete!');
+
+// Clean up
+await removeStatusOverlay(page);
+```
+
+## Best Practices
+
+### Use High Z-Index Values
+
+Overlays should appear above all page content:
+
+```css
+z-index: 999999; /* Very high to ensure visibility */
+```
+
+### Disable Pointer Events
+
+Prevent overlays from interfering with page interactions:
+
+```css
+pointer-events: none; /* Overlay won't capture clicks */
+```
+
+### Add Backdrop Blur for Modern Look
+
+```css
+backdrop-filter: blur(20px) saturate(180%);
+-webkit-backdrop-filter: blur(20px) saturate(180%);
+```
+
+### Clean Up Intervals and Timeouts
+
+Store interval/timeout IDs on the window object for cleanup:
+
+```typescript
+(window as any).__customOverlayInterval = setInterval(() => {
+  // Update logic
+}, 100);
+
+// Cleanup
+clearInterval((window as any).__customOverlayInterval);
+delete (window as any).__customOverlayInterval;
+```
+
+### Handle Missing Elements Gracefully
+
+```typescript
+const element = document.getElementById('my-overlay');
+if (!element) {
+  console.warn('Overlay element not found');
+  return; // Exit gracefully
+}
+```
+
+## Advanced Techniques
+
+### Intercepting Browser Events
+
+Overlays can intercept and monitor browser activity:
+
+```typescript
+// Intercept fetch calls
+const originalFetch = window.fetch;
+window.fetch = function(...args) {
+  console.log('Fetch intercepted:', args[0]);
+  return originalFetch.apply(this, args);
+};
+```
+
+### Syncing with Timer Overlay
+
+Access the timer's start time for synchronized overlays:
+
+```typescript
+await page.evaluate(() => {
+  // Timer overlay stores start time here
+  const sessionStart = (window as any).__darwinSessionStartTime || Date.now();
+  const elapsed = Date.now() - sessionStart;
+  console.log('Elapsed time:', elapsed, 'ms');
+});
+```
+
+### Word-by-Word Animation
+
+Create smooth text reveal effects like the reasoning overlay:
+
+```typescript
+const words = text.split(/(\s+)/);
+const wordDelay = 20; // ms per word
+
+words.forEach((word, index) => {
+  if (word.trim()) {
+    const span = document.createElement('span');
+    span.textContent = word;
+    span.style.animation = 'word-reveal 0.15s ease-out forwards';
+    span.style.animationDelay = `${index * wordDelay}ms`;
+    container.appendChild(span);
+  }
+});
+```
+
+## Reference Implementation
+
+For complete implementation examples, see the Darwin SDK source code:
+
+- **Timer Overlay**: `~/workspace/source/packages/darwin-sdk/core/timer-overlay.ts`
+- **Analytics Overlay**: `~/workspace/source/packages/darwin-sdk/core/analytics-overlay.ts`
+- **Reasoning Overlay**: `~/workspace/source/packages/darwin-sdk/core/reasoning-overlay.ts`

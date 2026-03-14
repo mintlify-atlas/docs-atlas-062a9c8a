@@ -1,0 +1,572 @@
+---
+title: Extending Darwin
+description: Learn how to extend Darwin with custom tools, agents, and configurations
+---
+
+Darwin is built to be extensible. You can customize the agent's behavior, add new tools, modify system prompts, and integrate with external services.
+
+## Architecture Overview
+
+Darwin's architecture consists of:
+
+- **BrowserAgent**: Core agent class that orchestrates browser automation
+- **Stagehand**: Underlying browser automation engine with tool support
+- **Config System**: JSON-based configuration for customization
+- **Overlay System**: Visual feedback components
+- **Analytics Integration**: Event tracking and analysis
+
+## Custom Configuration
+
+Darwin uses a flexible configuration system that you can extend.
+
+### Configuration Structure
+
+```typescript
+export interface DarwinConfig {
+  website: string;              // Target website URL
+  task: string;                 // Task description
+  model?: string;               // AI model to use
+  maxSteps?: number;            // Maximum task steps
+  env?: 'LOCAL' | 'BROWSERBASE'; // Browser environment
+  apiKey?: string;              // BrowserBase API key
+  projectId?: string;           // BrowserBase project ID
+  verbose?: 0 | 1 | 2;         // Logging verbosity
+  systemPrompt?: string;        // Custom system prompt
+  thinkingFormat?: string;      // Thinking format instructions
+}
+```
+
+### Creating Custom Configs
+
+```typescript
+import { loadConfig, saveConfig } from 'darwin-sdk';
+
+// Load existing config
+const config = loadConfig('./darwin.config.json');
+
+// Modify configuration
+const customConfig = {
+  ...config,
+  model: 'google/gemini-3-flash-preview',
+  maxSteps: 30,
+  verbose: 2, // Debug level
+  systemPrompt: `
+    You are a specialized QA testing agent.
+    Your goal is to find bugs and edge cases.
+    Always verify that actions complete successfully.
+  `
+};
+
+// Save custom config
+saveConfig(customConfig, './custom.config.json');
+```
+
+### Using Custom Configs
+
+```typescript
+import { BrowserAgent, toBrowserAgentConfig } from 'darwin-sdk';
+
+const config = loadConfig('./custom.config.json');
+const agentConfig = toBrowserAgentConfig(config);
+
+const agent = new BrowserAgent(agentConfig);
+await agent.init();
+await agent.execute();
+```
+
+## Custom System Prompts
+
+System prompts control the agent's behavior and decision-making process.
+
+### Default System Prompt
+
+Darwin's default prompt emphasizes thinking and critique:
+
+```typescript
+const defaultSystemPrompt = `<role>
+You are simulating a human who is helpful and specialized in web interaction.
+</role>
+
+<workflow>
+Before taking any action, you MUST use the 'think' tool to explain:
+1. What you're observing on the page
+2. What you're trying to accomplish
+3. Why you're choosing this specific action
+4. What you expect to happen
+</workflow>
+
+<thinking_format>
+- Keep your thinking super concise (1-2 sentences max)
+- Point out anything unexpected and critique the UI
+- Make suggestions for improvements
+- Be direct and avoid long paragraphs
+</thinking_format>
+
+<rules>
+- Always use 'think' tool before other actions
+- NEVER USE the ariaTree tool
+- Write reasoning in full English
+- Don't mention you are an agent - you are simulating a human
+</rules>`;
+```
+
+### Custom Prompt Examples
+
+**QA Testing Agent:**
+
+```typescript
+const qaPrompt = `<role>
+You are a QA engineer testing web applications for bugs and usability issues.
+</role>
+
+<workflow>
+1. Think about what could go wrong on this page
+2. Test edge cases and error scenarios
+3. Verify all interactive elements work correctly
+4. Document any issues found
+</workflow>
+
+<testing_focus>
+- Try invalid inputs in forms
+- Click elements that might not work
+- Look for accessibility issues
+- Test navigation flows
+- Verify error messages are clear
+</testing_focus>`;
+```
+
+**Data Collection Agent:**
+
+```typescript
+const dataCollectionPrompt = `<role>
+You are a data collection specialist extracting structured information from websites.
+</role>
+
+<workflow>
+1. Identify data elements on the page
+2. Extract text, links, and structured data
+3. Organize data in consistent format
+4. Handle pagination and navigation
+</workflow>
+
+<extraction_rules>
+- Be thorough and systematic
+- Verify data accuracy before moving on
+- Handle missing data gracefully
+- Follow consistent naming conventions
+</extraction_rules>`;
+```
+
+## Event Callbacks
+
+Intercept and react to agent events during execution.
+
+### Available Events
+
+```typescript
+export interface BrowserAgentConfig {
+  onEvent?: (type: 'think' | 'action' | 'status' | 'error', data: any) => void;
+}
+```
+
+### Implementing Event Handlers
+
+```typescript
+const agent = new BrowserAgent({
+  website: 'https://example.com',
+  task: 'Fill out contact form',
+  onEvent: (type, data) => {
+    switch (type) {
+      case 'think':
+        console.log('Agent thinking:', data.text);
+        // Log to analytics, display in UI, etc.
+        break;
+        
+      case 'action':
+        console.log('Agent action:', data.toolName, data.args);
+        // Track tool usage, measure performance
+        break;
+        
+      case 'status':
+        console.log('Status update:', data.status);
+        // Update UI, send notifications
+        break;
+        
+      case 'error':
+        console.error('Agent error:', data.error);
+        // Error handling, retry logic, alerts
+        break;
+    }
+  }
+});
+```
+
+### Building Custom Event Streams
+
+```typescript
+class AgentEventStream {
+  private events: Array<{type: string; data: any; timestamp: number}> = [];
+  
+  createHandler() {
+    return (type: string, data: any) => {
+      const event = {
+        type,
+        data,
+        timestamp: Date.now()
+      };
+      
+      this.events.push(event);
+      this.processEvent(event);
+    };
+  }
+  
+  private processEvent(event: any) {
+    // Send to analytics
+    this.sendToAnalytics(event);
+    
+    // Update UI
+    this.updateUI(event);
+    
+    // Log to file
+    this.logToFile(event);
+  }
+  
+  getEventHistory() {
+    return [...this.events];
+  }
+}
+
+const eventStream = new AgentEventStream();
+const agent = new BrowserAgent({
+  website: 'https://example.com',
+  task: 'Test checkout flow',
+  onEvent: eventStream.createHandler()
+});
+```
+
+## Custom Agent Wrapper
+
+Extend BrowserAgent with additional functionality:
+
+```typescript
+import { BrowserAgent, BrowserAgentConfig } from 'darwin-sdk';
+
+export class EnhancedBrowserAgent extends BrowserAgent {
+  private metrics: Map<string, number> = new Map();
+  private screenshots: string[] = [];
+  
+  constructor(config: BrowserAgentConfig) {
+    super({
+      ...config,
+      onEvent: (type, data) => {
+        // Track metrics
+        this.trackMetric(type);
+        
+        // Call original handler if provided
+        if (config.onEvent) {
+          config.onEvent(type, data);
+        }
+      }
+    });
+  }
+  
+  private trackMetric(type: string) {
+    const count = this.metrics.get(type) || 0;
+    this.metrics.set(type, count + 1);
+  }
+  
+  async executeWithScreenshots() {
+    const page = this.stagehand.context.pages()[0];
+    
+    // Take screenshot before task
+    const before = await page.screenshot({ encoding: 'base64' });
+    this.screenshots.push(before);
+    
+    // Execute task
+    const result = await this.execute();
+    
+    // Take screenshot after task
+    const after = await page.screenshot({ encoding: 'base64' });
+    this.screenshots.push(after);
+    
+    return {
+      ...result,
+      screenshots: this.screenshots,
+      metrics: Object.fromEntries(this.metrics)
+    };
+  }
+  
+  getMetrics() {
+    return Object.fromEntries(this.metrics);
+  }
+}
+```
+
+## Integrating External Tools
+
+Darwin uses Stagehand's tool system. You can add custom tools by extending the agent.
+
+### Tool Structure
+
+Stagehand tools follow the Anthropic tool format:
+
+```typescript
+interface Tool {
+  name: string;
+  description: string;
+  input_schema: {
+    type: 'object';
+    properties: Record<string, any>;
+    required?: string[];
+  };
+  handler: (args: any) => Promise<any>;
+}
+```
+
+### Example: Custom Screenshot Tool
+
+```typescript
+const screenshotTool = {
+  name: 'take_annotated_screenshot',
+  description: 'Take a screenshot with annotations and labels',
+  input_schema: {
+    type: 'object',
+    properties: {
+      label: {
+        type: 'string',
+        description: 'Label for this screenshot'
+      },
+      highlight: {
+        type: 'string',
+        description: 'CSS selector to highlight in the screenshot'
+      }
+    },
+    required: ['label']
+  },
+  handler: async (args: { label: string; highlight?: string }) => {
+    const page = getCurrentPage();
+    
+    // Highlight element if selector provided
+    if (args.highlight) {
+      await page.evaluate((selector) => {
+        const element = document.querySelector(selector);
+        if (element) {
+          element.style.outline = '3px solid red';
+        }
+      }, args.highlight);
+    }
+    
+    // Take screenshot
+    const screenshot = await page.screenshot();
+    
+    // Save with label
+    await saveScreenshot(screenshot, args.label);
+    
+    return { success: true, label: args.label };
+  }
+};
+```
+
+## Multi-Agent Orchestration
+
+Coordinate multiple agents for complex tasks:
+
+```typescript
+class MultiAgentOrchestrator {
+  private agents: Map<string, BrowserAgent> = new Map();
+  
+  async addAgent(name: string, config: BrowserAgentConfig) {
+    const agent = new BrowserAgent(config);
+    await agent.init();
+    this.agents.set(name, agent);
+  }
+  
+  async runSequential(tasks: Array<{agent: string; task: string}>) {
+    const results = [];
+    
+    for (const { agent: agentName, task } of tasks) {
+      const agent = this.agents.get(agentName);
+      if (!agent) throw new Error(`Agent ${agentName} not found`);
+      
+      // Update task and execute
+      agent.config.task = task;
+      const result = await agent.execute();
+      results.push({ agent: agentName, result });
+    }
+    
+    return results;
+  }
+  
+  async runParallel(tasks: Array<{agent: string; task: string}>) {
+    const executions = tasks.map(({ agent: agentName, task }) => {
+      const agent = this.agents.get(agentName);
+      if (!agent) throw new Error(`Agent ${agentName} not found`);
+      
+      agent.config.task = task;
+      return agent.execute().then(result => ({
+        agent: agentName,
+        result
+      }));
+    });
+    
+    return await Promise.all(executions);
+  }
+  
+  async cleanup() {
+    for (const agent of this.agents.values()) {
+      await agent.close();
+    }
+  }
+}
+
+// Usage
+const orchestrator = new MultiAgentOrchestrator();
+
+await orchestrator.addAgent('qa', {
+  website: 'https://app.example.com',
+  task: 'Test login flow',
+  systemPrompt: qaPrompt
+});
+
+await orchestrator.addAgent('data', {
+  website: 'https://app.example.com',
+  task: 'Extract product data',
+  systemPrompt: dataCollectionPrompt
+});
+
+const results = await orchestrator.runSequential([
+  { agent: 'qa', task: 'Test login with valid credentials' },
+  { agent: 'qa', task: 'Test login with invalid credentials' },
+  { agent: 'data', task: 'Collect product names and prices' }
+]);
+```
+
+## Advanced Customization
+
+### Custom Overlay Integration
+
+Add custom overlays to your agent:
+
+```typescript
+import { BrowserAgent } from 'darwin-sdk';
+import { injectCustomOverlay } from './overlays/custom';
+
+class AgentWithCustomOverlay extends BrowserAgent {
+  async execute() {
+    const page = this.stagehand.context.pages()[0];
+    
+    // Inject custom overlays before execution
+    await injectCustomOverlay(page, {
+      theme: 'dark',
+      position: 'bottom-right'
+    });
+    
+    // Execute with overlays active
+    return await super.execute();
+  }
+}
+```
+
+### Middleware Pattern
+
+Implement middleware for pre/post processing:
+
+```typescript
+type Middleware = (context: any, next: () => Promise<any>) => Promise<any>;
+
+class MiddlewareAgent extends BrowserAgent {
+  private middleware: Middleware[] = [];
+  
+  use(middleware: Middleware) {
+    this.middleware.push(middleware);
+  }
+  
+  async execute() {
+    const context = {
+      config: this.config,
+      startTime: Date.now()
+    };
+    
+    // Build middleware chain
+    const runMiddleware = async (index: number): Promise<any> => {
+      if (index >= this.middleware.length) {
+        return await super.execute();
+      }
+      
+      return await this.middleware[index](context, () => 
+        runMiddleware(index + 1)
+      );
+    };
+    
+    return await runMiddleware(0);
+  }
+}
+
+// Usage with middleware
+const agent = new MiddlewareAgent(config);
+
+agent.use(async (context, next) => {
+  console.log('Starting task...');
+  const result = await next();
+  console.log('Task completed!');
+  return result;
+});
+
+agent.use(async (context, next) => {
+  const start = Date.now();
+  const result = await next();
+  console.log(`Execution took ${Date.now() - start}ms`);
+  return result;
+});
+```
+
+## Debugging and Development
+
+### Verbose Logging
+
+Enable detailed logging:
+
+```typescript
+const agent = new BrowserAgent({
+  website: 'https://example.com',
+  task: 'Debug navigation flow',
+  verbose: 2, // 0 = silent, 1 = info, 2 = debug
+});
+```
+
+### Accessing Browser Context
+
+Direct access to underlying browser:
+
+```typescript
+await agent.init();
+
+const page = agent.stagehand.context.pages()[0];
+const browser = agent.stagehand.context;
+
+// Execute custom browser commands
+await page.evaluate(() => {
+  console.log('Custom browser script');
+});
+
+// Take screenshots for debugging
+await page.screenshot({ path: 'debug.png' });
+```
+
+## Best Practices
+
+1. **Always Initialize**: Call `agent.init()` before `agent.execute()`
+2. **Clean Up Resources**: Call `agent.close()` when done
+3. **Handle Errors**: Wrap execution in try-catch blocks
+4. **Test System Prompts**: Iterate on prompts to improve agent behavior
+5. **Monitor Performance**: Track metrics and execution time
+6. **Use Event Callbacks**: Leverage `onEvent` for observability
+7. **Version Configs**: Keep configuration files in version control
+
+## Reference
+
+Complete implementation references:
+
+- **BrowserAgent**: `~/workspace/source/packages/darwin-sdk/core/browser-agent.ts`
+- **Config System**: `~/workspace/source/packages/darwin-sdk/core/config.ts`
+- **Type Definitions**: `~/workspace/source/packages/darwin-sdk/core/index.ts`

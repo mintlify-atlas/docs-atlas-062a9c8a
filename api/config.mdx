@@ -1,0 +1,268 @@
+---
+title: 'Configuration'
+description: 'Load, save, and manage Darwin SDK configuration files'
+---
+
+## Overview
+
+The configuration module provides utilities for managing Darwin configuration files. It handles loading, saving, and converting configuration between different formats.
+
+## Types
+
+### DarwinConfig
+
+Configuration interface for Darwin SDK.
+
+```typescript
+interface DarwinConfig {
+  website: string;
+  task: string;
+  model?: string;
+  maxSteps?: number;
+  env?: "LOCAL" | "BROWSERBASE";
+  apiKey?: string;
+  projectId?: string;
+  verbose?: 0 | 1 | 2;
+  systemPrompt?: string;
+  thinkingFormat?: string;
+}
+```
+
+<ParamField path="website" type="string" required>
+  The URL of the website to navigate to
+</ParamField>
+
+<ParamField path="task" type="string" required>
+  The task description for the agent to execute
+</ParamField>
+
+<ParamField path="model" type="string" default="google/gemini-3-flash-preview">
+  The AI model to use for task execution
+</ParamField>
+
+<ParamField path="maxSteps" type="number" default="20">
+  Maximum number of steps the agent can take
+</ParamField>
+
+<ParamField path="env" type="'LOCAL' | 'BROWSERBASE'" default="LOCAL">
+  Environment mode - LOCAL for local browser or BROWSERBASE for remote
+</ParamField>
+
+<ParamField path="apiKey" type="string">
+  BrowserBase API key (required if env is BROWSERBASE)
+</ParamField>
+
+<ParamField path="projectId" type="string">
+  BrowserBase project ID (required if env is BROWSERBASE)
+</ParamField>
+
+<ParamField path="verbose" type="0 | 1 | 2" default="1">
+  Verbosity level: 0 (silent), 1 (info), 2 (debug)
+</ParamField>
+
+<ParamField path="systemPrompt" type="string">
+  Custom system prompt to override the default thinking instructions
+</ParamField>
+
+<ParamField path="thinkingFormat" type="string">
+  Custom thinking format instructions
+</ParamField>
+
+## Functions
+
+### loadConfig()
+
+Loads configuration from a JSON file.
+
+```typescript
+function loadConfig(configPath?: string): DarwinConfig
+```
+
+<ParamField path="configPath" type="string">
+  Optional path to the config file. Defaults to `darwin.config.json` in the current working directory.
+</ParamField>
+
+<ResponseField name="return" type="DarwinConfig">
+  The loaded configuration object
+</ResponseField>
+
+**Throws:**
+- Error if the config file doesn't exist
+- Error if the JSON is invalid
+- Error if required fields (`website`, `task`) are missing
+
+### Example
+
+```typescript
+import { loadConfig } from '@darwin/sdk';
+
+try {
+  const config = loadConfig('./my-config.json');
+  console.log('Config loaded:', config);
+} catch (error) {
+  console.error('Failed to load config:', error.message);
+}
+```
+
+---
+
+### saveConfig()
+
+Saves configuration to a JSON file.
+
+```typescript
+function saveConfig(config: DarwinConfig, configPath?: string): void
+```
+
+<ParamField path="config" type="DarwinConfig" required>
+  The configuration object to save
+</ParamField>
+
+<ParamField path="configPath" type="string">
+  Optional path to save the config file. Defaults to `darwin.config.json` in the current working directory.
+</ParamField>
+
+<ResponseField name="return" type="void">
+  No return value
+</ResponseField>
+
+### Example
+
+```typescript
+import { saveConfig } from '@darwin/sdk';
+
+const config = {
+  website: 'https://example.com',
+  task: 'Navigate to the pricing page',
+  model: 'google/gemini-3-flash-preview',
+  maxSteps: 15,
+  env: 'LOCAL' as const,
+  verbose: 1 as const
+};
+
+saveConfig(config, './darwin.config.json');
+console.log('Config saved successfully');
+```
+
+---
+
+### createDefaultConfig()
+
+Creates a default configuration file with example values.
+
+```typescript
+function createDefaultConfig(configPath?: string): void
+```
+
+<ParamField path="configPath" type="string">
+  Optional path for the new config file. Defaults to `darwin.config.json` in the current working directory.
+</ParamField>
+
+<ResponseField name="return" type="void">
+  No return value
+</ResponseField>
+
+**Throws:**
+- Error if a config file already exists at the specified path
+
+**Default configuration:**
+```json
+{
+  "website": "https://example.com",
+  "task": "Click the sign up button and fill out the registration form",
+  "model": "google/gemini-3-flash-preview",
+  "maxSteps": 20,
+  "env": "LOCAL",
+  "verbose": 1
+}
+```
+
+### Example
+
+```typescript
+import { createDefaultConfig } from '@darwin/sdk';
+
+try {
+  createDefaultConfig();
+  console.log('Created default config file: darwin.config.json');
+} catch (error) {
+  console.error('Config file already exists:', error.message);
+}
+```
+
+---
+
+### toBrowserAgentConfig()
+
+Converts a `DarwinConfig` to a `BrowserAgentConfig` format.
+
+```typescript
+function toBrowserAgentConfig(config: DarwinConfig): BrowserAgentConfig
+```
+
+<ParamField path="config" type="DarwinConfig" required>
+  The Darwin configuration object to convert
+</ParamField>
+
+<ResponseField name="return" type="BrowserAgentConfig">
+  The converted BrowserAgent configuration object
+</ResponseField>
+
+### Example
+
+```typescript
+import { loadConfig, toBrowserAgentConfig, BrowserAgent } from '@darwin/sdk';
+
+// Load config from file
+const darwinConfig = loadConfig();
+
+// Convert to BrowserAgent format
+const agentConfig = toBrowserAgentConfig(darwinConfig);
+
+// Create agent
+const agent = new BrowserAgent(agentConfig);
+```
+
+## Complete Example
+
+```typescript
+import { 
+  loadConfig, 
+  saveConfig, 
+  createDefaultConfig, 
+  toBrowserAgentConfig,
+  BrowserAgent 
+} from '@darwin/sdk';
+
+async function runWithConfig() {
+  // Create default config if it doesn't exist
+  try {
+    createDefaultConfig();
+  } catch (error) {
+    // Config already exists, that's fine
+  }
+
+  // Load and modify config
+  const config = loadConfig();
+  config.website = 'https://myapp.com';
+  config.task = 'Test the checkout flow';
+  config.maxSteps = 30;
+  
+  // Save updated config
+  saveConfig(config);
+
+  // Convert to BrowserAgent format and run
+  const agentConfig = toBrowserAgentConfig(config);
+  const agent = new BrowserAgent(agentConfig);
+
+  try {
+    await agent.init();
+    const result = await agent.execute();
+    console.log('Task completed:', result);
+  } finally {
+    await agent.close();
+  }
+}
+
+runWithConfig();
+```
